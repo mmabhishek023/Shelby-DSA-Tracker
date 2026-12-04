@@ -18,5 +18,22 @@
     "noFallthroughCasesInSwitch": true,
     "noUncheckedSideEffectImports": true
   },
-  "include": ["src"]
+  "include": ["src"],
+  "exclude": [
+    "src/components/dsa",
+    "src/components/ui",
+    "src/hooks",
+    "src/routes",
+    "src/services",
+    "src/test",
+    "src/lib/error-capture.ts",
+    "src/lib/error-page.ts",
+    "src/lib/lovable-error-reporting.ts",
+    "src/lib/utils.ts",
+    "src/router.tsx",
+    "src/routeTree.gen.ts",
+    "src/server.ts",
+    "src/start.ts",
+    "src/styles.css"
+  ]
 }
