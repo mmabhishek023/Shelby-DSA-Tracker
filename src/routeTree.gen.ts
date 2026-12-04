@@ -10,33 +10,63 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
+import { Route as AiImportRouteImport } from './routes/ai-import'
+import { Route as ContestRouteImport } from './routes/contest'
+import { Route as RevisionsRouteImport } from './routes/revisions'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
   path: '/',
   getParentRoute: () => rootRouteImport,
 } as any)
+const AiImportRoute = AiImportRouteImport.update({
+  id: '/ai-import',
+  path: '/ai-import',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ContestRoute = ContestRouteImport.update({
+  id: '/contest',
+  path: '/contest',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const RevisionsRoute = RevisionsRouteImport.update({
+  id: '/revisions',
+  path: '/revisions',
+  getParentRoute: () => rootRouteImport,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
+  '/ai-import': typeof AiImportRoute
+  '/contest': typeof ContestRoute
+  '/revisions': typeof RevisionsRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
+  '/ai-import': typeof AiImportRoute
+  '/contest': typeof ContestRoute
+  '/revisions': typeof RevisionsRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
+  '/ai-import': typeof AiImportRoute
+  '/contest': typeof ContestRoute
+  '/revisions': typeof RevisionsRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/'
+  fullPaths: '/' | '/ai-import' | '/contest' | '/revisions'
   fileRoutesByTo: FileRoutesByTo
-  to: '/'
-  id: '__root__' | '/'
+  to: '/' | '/ai-import' | '/contest' | '/revisions'
+  id: '__root__' | '/' | '/ai-import' | '/contest' | '/revisions'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
+  AiImportRoute: typeof AiImportRoute
+  ContestRoute: typeof ContestRoute
+  RevisionsRoute: typeof RevisionsRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -48,11 +78,35 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof IndexRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/ai-import': {
+      id: '/ai-import'
+      path: '/ai-import'
+      fullPath: '/ai-import'
+      preLoaderRoute: typeof AiImportRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/contest': {
+      id: '/contest'
+      path: '/contest'
+      fullPath: '/contest'
+      preLoaderRoute: typeof ContestRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/revisions': {
+      id: '/revisions'
+      path: '/revisions'
+      fullPath: '/revisions'
+      preLoaderRoute: typeof RevisionsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
+  AiImportRoute: AiImportRoute,
+  ContestRoute: ContestRoute,
+  RevisionsRoute: RevisionsRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

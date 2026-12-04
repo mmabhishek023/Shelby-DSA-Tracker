@@ -1,23 +1,22 @@
 import { createFileRoute } from "@tanstack/react-router";
-
-// The home route ships no og:image, so serve-time hosting can inject the
-// project's social preview (explicit og:image or latest screenshot).
+import { Tracker } from "@/components/dsa/Tracker";
 export const Route = createFileRoute("/")({
-  component: Index,
+  head: () => ({
+    meta: [
+      { title: "Tracker · DSA Quest Tracker" },
+      {
+        name: "description",
+        content:
+          "Organize LeetCode questions by topic and pattern, track mastery, and schedule your next revision.",
+      },
+      { property: "og:title", content: "Tracker · DSA Quest Tracker" },
+      {
+        property: "og:description",
+        content: "Your quest, one pattern at a time. Organize practice and make it stick.",
+      },
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary_large_image" },
+    ],
+  }),
+  component: Tracker,
 });
-
-// IMPORTANT: Replace this placeholder. See ./README.md for routing conventions.
-function Index() {
-  return (
-    <div
-      className="flex min-h-screen items-center justify-center"
-      style={{ backgroundColor: "#fcfbf8" }}
-    >
-      <img
-        data-lovable-blank-page-placeholder="REMOVE_THIS"
-        src="https://cdn.gpteng.co/blank-app-v1.svg"
-        alt="Your app will live here!"
-      />
-    </div>
-  );
-}

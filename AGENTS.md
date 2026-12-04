@@ -28,3 +28,8 @@ use the editor.
   own key and store it in Secrets.
 - **Secrets.** Lovable manages them. Do not put secret values in the repo.
 <!-- LOVABLE:END -->
+
+## Application rules
+- Keep DSA domain types in `src/types/dsa.ts` and storage, scheduling, import mocks, and pool selection in `src/services/dsaService.ts` so future integrations can replace the service boundary.
+- Share tracker state through one root-mounted DsaProvider; hydrate browser storage in an effect to avoid SSR hydration mismatches.
+- Use separate content routes for the four navigation tabs and define all visual tokens and custom layouts in `src/styles.css`.
