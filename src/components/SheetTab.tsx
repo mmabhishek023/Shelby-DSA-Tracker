@@ -1,5 +1,5 @@
 import { Fragment, useMemo, useState } from 'react';
-import { Check, CheckCircle2, ExternalLink, RotateCcw, Search, StickyNote, Table2 } from 'lucide-react';
+import { Check, CheckCircle2, ExternalLink, RotateCcw, Search, StickyNote, Table2, Trash2 } from 'lucide-react';
 import { toast } from 'sonner';
 import { useDsa } from '../context/DsaContext';
 import { formatShortDate } from '../lib/date';
@@ -14,8 +14,9 @@ const DIFFICULTY_STYLES: Record<Difficulty, string> = {
 };
 
 export function SheetTab() {
-  const { data, toggleMastered, updateQuestionNotes } = useDsa();
+  const { data, toggleMastered, updateQuestionNotes, deleteQuestion } = useDsa();
   const [expandedNotesId, setExpandedNotesId] = useState<string | null>(null);
+  const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
 
   // Combined Chained Filters
   const [searchQuery, setSearchQuery] = useState('');
@@ -275,7 +276,7 @@ export function SheetTab() {
                 <th className="py-3 px-4">Path</th>
                 <th className="py-3 px-3 w-24">Difficulty</th>
                 <th className="py-3 px-4 w-32">Next Revision</th>
-                <th className="py-3 px-3 w-20 text-right">Notes</th>
+                <th className="py-3 px-4 w-36 text-right">Actions</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-zinc-800/60">
@@ -360,25 +361,60 @@ export function SheetTab() {
                             </span>
                           )}
                         </td>
-                        <td className="py-3 px-3 text-right">
-                          <button
-                            type="button"
-                            onClick={() => setExpandedNotesId(isNotesOpen ? null : q.id)}
-                            aria-label="Toggle notes"
-                            title={hasNotes ? 'View/Edit saved note' : 'Add note'}
-                            className={`relative inline-flex items-center justify-center p-1.5 rounded-lg border transition cursor-pointer ${
-                              hasNotes
-                                ? 'border-amber-500/35 bg-amber-500/10 text-amber-300 hover:border-amber-400/50'
-                                : isNotesOpen
-                                  ? 'border-zinc-700 bg-zinc-800 text-zinc-200'
-                                  : 'border-zinc-800 bg-zinc-900/60 text-zinc-400 hover:text-zinc-200'
-                            }`}
-                          >
-                            <StickyNote className="h-3.5 w-3.5" />
-                            {hasNotes && (
-                              <span className="absolute -top-0.5 -right-0.5 h-2 w-2 rounded-full bg-amber-400 ring-2 ring-[#09090b]" />
+                        <td className="py-3 px-4 text-right">
+                          <div className="inline-flex items-center justify-end gap-1.5">
+                            <button
+                              type="button"
+                              onClick={() => setExpandedNotesId(isNotesOpen ? null : q.id)}
+                              aria-label="Toggle notes"
+                              title={hasNotes ? 'View/Edit saved note' : 'Add note'}
+                              className={`relative inline-flex items-center justify-center p-1.5 rounded-lg border transition cursor-pointer ${
+                                hasNotes
+                                  ? 'border-amber-500/35 bg-amber-500/10 text-amber-300 hover:border-amber-400/50'
+                                  : isNotesOpen
+                                    ? 'border-zinc-700 bg-zinc-800 text-zinc-200'
+                                    : 'border-zinc-800 bg-zinc-900/60 text-zinc-400 hover:text-zinc-200'
+                              }`}
+                            >
+                              <StickyNote className="h-3.5 w-3.5" />
+                              {hasNotes && (
+                                <span className="absolute -top-0.5 -right-0.5 h-2 w-2 rounded-full bg-amber-400 ring-2 ring-[#09090b]" />
+                              )}
+                            </button>
+
+                            {confirmDeleteId === q.id ? (
+                              <div className="inline-flex items-center gap-1">
+                                <button
+                                  type="button"
+                                  onClick={async () => {
+                                    await deleteQuestion(q.id);
+                                    setConfirmDeleteId(null);
+                                    toast.success('Question deleted');
+                                  }}
+                                  className="px-2 py-1 rounded-lg bg-rose-600 hover:bg-rose-500 text-[11px] font-medium text-white transition cursor-pointer"
+                                >
+                                  Confirm?
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => setConfirmDeleteId(null)}
+                                  className="px-1.5 py-1 rounded-lg border border-zinc-800 text-[11px] text-zinc-400 hover:text-zinc-200 transition cursor-pointer"
+                                >
+                                  Cancel
+                                </button>
+                              </div>
+                            ) : (
+                              <button
+                                type="button"
+                                onClick={() => setConfirmDeleteId(q.id)}
+                                aria-label="Delete question"
+                                title="Delete question"
+                                className="p-1.5 rounded-lg border border-zinc-800 bg-zinc-900/60 text-zinc-500 hover:text-rose-400 hover:border-rose-500/30 transition cursor-pointer"
+                              >
+                                <Trash2 className="h-3.5 w-3.5" />
+                              </button>
                             )}
-                          </button>
+                          </div>
                         </td>
                       </tr>
                       {isNotesOpen && (

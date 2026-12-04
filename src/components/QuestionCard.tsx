@@ -40,6 +40,7 @@ export function QuestionCard({
 }: QuestionCardProps) {
   const [notesOpen, setNotesOpen] = useState(false);
   const [pickerOpen, setPickerOpen] = useState(false);
+  const [confirmingDelete, setConfirmingDelete] = useState(false);
 
   const hasNotes = question.notes.trim().length > 0;
 
@@ -145,14 +146,37 @@ export function QuestionCard({
             {notesOpen ? <ChevronUp className="h-3 w-3" /> : <ChevronDown className="h-3 w-3" />}
           </button>
           {onDelete && (
-            <button
-              type="button"
-              onClick={() => onDelete(question.id)}
-              title="Delete question"
-              className="p-1.5 rounded-lg border border-zinc-800 text-zinc-500 hover:text-rose-400 hover:border-rose-500/30 transition cursor-pointer"
-            >
-              <Trash2 className="h-3.5 w-3.5" />
-            </button>
+            confirmingDelete ? (
+              <div className="inline-flex items-center gap-1">
+                <button
+                  type="button"
+                  onClick={async () => {
+                    await onDelete(question.id);
+                    toast.success('Question deleted');
+                  }}
+                  className="px-2 py-1 rounded-lg bg-rose-600 hover:bg-rose-500 text-[11px] font-medium text-white transition cursor-pointer"
+                >
+                  Confirm?
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setConfirmingDelete(false)}
+                  className="px-2 py-1 rounded-lg border border-zinc-800 text-[11px] text-zinc-400 hover:text-zinc-200 transition cursor-pointer"
+                >
+                  Cancel
+                </button>
+              </div>
+            ) : (
+              <button
+                type="button"
+                onClick={() => setConfirmingDelete(true)}
+                title="Delete question"
+                aria-label="Delete question"
+                className="p-1.5 rounded-lg border border-zinc-800 text-zinc-500 hover:text-rose-400 hover:border-rose-500/30 transition cursor-pointer"
+              >
+                <Trash2 className="h-3.5 w-3.5" />
+              </button>
+            )
           )}
         </div>
       </div>

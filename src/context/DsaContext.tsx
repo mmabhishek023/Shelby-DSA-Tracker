@@ -564,6 +564,18 @@ export function DsaProvider({ children }: { children: React.ReactNode }) {
         }
       }
 
+      if (!import.meta.env.DEV) {
+        // Production: call Vercel Serverless Function /api/leetcode?no=...
+        try {
+          const apiRes = await fetch(`/api/leetcode?no=${encodeURIComponent(String(questionNo))}`);
+          if (apiRes.ok) {
+            return (await apiRes.json()) as LeetCodeProblemLookup;
+          }
+        } catch {
+          // Fall through to Supabase Edge Function / offline dictionary
+        }
+      }
+
       if (isLocalFallback || !supabase) {
         const found = lookupDemoProblem(questionNo);
         if (!found) {
