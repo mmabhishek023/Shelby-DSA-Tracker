@@ -11,7 +11,7 @@ import {
 import { useDsa } from "./DsaProvider";
 import type { ReactNode } from "react";
 export function AppShell({ children }: { children: ReactNode }) {
-  const { due, ready } = useDsa();
+  const { due, ready, state } = useDsa();
   const { pathname } = useLocation();
   const tabs = [
     { to: "/" as const, name: "Tracker", icon: LayoutGrid },
@@ -56,7 +56,7 @@ export function AppShell({ children }: { children: ReactNode }) {
         {children}
         <footer className="app-footer">
           <span className="footer-message">
-            <CircleCheck /> Small steps. Strong patterns. Keep showing up.
+            <CircleCheck /> {state.questions.length} questions · {state.topics.length} topics
           </span>
           <span className="flex items-center gap-2">
             DSA QUEST / v1.0 <ArrowUpRight size={11} />

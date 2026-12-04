@@ -9,6 +9,7 @@ import {
   ChevronDown,
   RotateCcw,
   Trash2,
+  Save,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useDsa } from "./DsaProvider";
@@ -37,7 +38,7 @@ export function QuestionCard({ question }: { question: Question }) {
         ? "text-warning"
         : "";
   return (
-    <article className="question-card">
+    <article className={`question-card ${question.mastered ? "is-mastered" : ""}`}>
       <div className="question-top">
         <span className="question-number">#{question.number}</span>
         <h3 className="question-title">
@@ -46,9 +47,26 @@ export function QuestionCard({ question }: { question: Question }) {
             <ExternalLink />
           </a>
         </h3>
-        <span className={`difficulty ${question.difficulty.toLowerCase()}`}>
-          {question.difficulty}
-        </span>
+        <select
+          aria-label={`Difficulty for ${question.title}`}
+          title="Change difficulty"
+          className={`difficulty difficulty-select ${question.difficulty.toLowerCase()}`}
+          value={question.difficulty}
+          onChange={(e) =>
+            update((s) => ({
+              ...s,
+              questions: s.questions.map((q) =>
+                q.id === question.id
+                  ? { ...q, difficulty: e.target.value as Question["difficulty"] }
+                  : q,
+              ),
+            }))
+          }
+        >
+          {["Easy", "Medium", "Hard"].map((d) => (
+            <option key={d}>{d}</option>
+          ))}
+        </select>
         <Button
           variant="ghost"
           className="icon-muted h-5 w-5 p-0"
@@ -71,20 +89,32 @@ export function QuestionCard({ question }: { question: Question }) {
         </Button>
       </div>
       {notesOpen && (
-        <textarea
-          className="notes-editor"
-          aria-label={`Notes for ${question.title}`}
-          value={question.notes}
-          placeholder="Your approach, edge cases, and takeaways…"
-          onChange={(e) =>
-            update((s) => ({
-              ...s,
-              questions: s.questions.map((q) =>
-                q.id === question.id ? { ...q, notes: e.target.value } : q,
-              ),
-            }))
-          }
-        />
+        <div className="notes-section">
+          <div className="notes-heading">
+            <span>
+              <FileText size={12} />
+              Notes
+            </span>
+            <span>
+              <Save size={12} />
+              Saved locally
+            </span>
+          </div>
+          <textarea
+            className="notes-editor"
+            aria-label={`Notes for ${question.title}`}
+            value={question.notes}
+            placeholder="Your approach, edge cases, and takeaways…"
+            onChange={(e) =>
+              update((s) => ({
+                ...s,
+                questions: s.questions.map((q) =>
+                  q.id === question.id ? { ...q, notes: e.target.value } : q,
+                ),
+              }))
+            }
+          />
+        </div>
       )}
       <div className="question-bottom">
         <span className="revision-label">
@@ -107,6 +137,7 @@ export function QuestionCard({ question }: { question: Question }) {
             size="sm"
             variant="outline"
             className="master-button"
+            aria-pressed={question.mastered}
             onClick={() => revise(question.id, "mastered")}
           >
             <Check />

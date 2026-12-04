@@ -13,19 +13,15 @@ export function RevisionPage() {
     <div className="revision-page">
       <div className="page-heading">
         <div>
-          <h1 className="page-title">
-            Today’s revisions<span className="text-warning">.</span>
-          </h1>
-          <p className="page-subtitle">The best way to remember is to come back.</p>
+          <h1 className="page-title">Today’s revisions</h1>
+          <p className="page-subtitle">
+            {todayQuestions.length} due today · {overdue.length} overdue
+          </p>
         </div>
         <CalendarCheck2 className="text-warning" size={25} />
       </div>
       <div className="revision-banner">
-        <p>
-          {due.length
-            ? `${due.length} questions are ready for another pass. You’ve got this.`
-            : "All caught up. Your future self will thank you."}
-        </p>
+        <p>{due.length ? `${due.length} pending revisions` : "No pending revisions"}</p>
         <span className="panel-count">{due.length} to revisit</span>
       </div>
       {[
@@ -59,8 +55,7 @@ export function RevisionPage() {
       {!due.length && (
         <div className="empty-state">
           <CircleCheck />
-          <h3>Nothing due. Nicely done.</h3>
-          <p>Keep exploring your collection while your next revisions approach.</p>
+          <h3>Revision queue cleared</h3>
           <Button variant="outline" asChild className="mt-5">
             <Link to="/">
               Back to tracker

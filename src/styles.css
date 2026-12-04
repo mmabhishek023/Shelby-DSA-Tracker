@@ -94,7 +94,7 @@
   }
 }
 .app-header {
-  height: 80px;
+  height: 66px;
   border-bottom: 1px solid var(--border);
   position: sticky;
   top: 0;
@@ -199,7 +199,7 @@
 .app-content {
   max-width: 1536px;
   margin: auto;
-  padding: 36px 40px 22px;
+  padding: 26px 40px 22px;
 }
 .page-title {
   font-size: 26px;
@@ -230,14 +230,14 @@
   display: grid;
   grid-template-columns: repeat(4, 1fr);
   gap: 16px;
-  margin-bottom: 30px;
+  margin-bottom: 24px;
 }
 .kpi {
   background: var(--card);
   border: 1px solid var(--border);
   border-radius: 8px;
   padding: 19px 20px 18px;
-  min-height: 114px;
+  min-height: 102px;
 }
 .kpi-label {
   color: var(--muted-foreground);
@@ -302,15 +302,13 @@
 }
 .tracker-layout {
   display: grid;
-  grid-template-columns: 253px minmax(0, 1fr);
-  gap: 30px;
+  grid-template-columns: 275px minmax(0, 1fr);
+  gap: 24px;
   min-height: 520px;
 }
 .sidebar {
-  border: 1px solid var(--border);
-  background: var(--card);
-  border-radius: 8px;
-  padding: 17px 11px 13px;
+  border-right: 1px solid var(--border);
+  padding: 5px 16px 13px 0;
   align-self: start;
 }
 .sidebar-heading {
@@ -352,7 +350,7 @@
   display: flex;
   align-items: center;
   gap: 7px;
-  font-size: 11px;
+  font-size: 12px;
   text-align: left;
   padding: 0;
   height: auto;
@@ -375,7 +373,7 @@
 }
 .tree-actions {
   display: flex;
-  opacity: 0;
+  opacity: 0.45;
 }
 .tree-row:hover .tree-actions,
 .tree-row:focus-within .tree-actions {
@@ -470,7 +468,7 @@
   justify-content: space-between;
   align-items: center;
   gap: 12px;
-  margin: 23px 0 18px;
+  margin: 20px 0 12px;
 }
 .search-field {
   background: var(--card);
@@ -479,7 +477,7 @@
   display: flex;
   align-items: center;
   gap: 8px;
-  height: 35px;
+  height: 38px;
   padding: 0 10px;
   width: 245px;
 }
@@ -490,7 +488,7 @@
 }
 .search-field input {
   background: transparent;
-  font-size: 11px;
+  font-size: 12px;
   width: 100%;
   min-width: 0;
 }
@@ -499,8 +497,8 @@
   gap: 4px;
 }
 .filter-pills button {
-  font-size: 10px;
-  height: 29px;
+  font-size: 11px;
+  height: 33px;
   padding: 0 11px;
   color: var(--muted-foreground);
 }
@@ -540,7 +538,7 @@
   align-items: center;
   padding: 10px 12px;
   gap: 10px;
-  border: 1px dashed var(--border);
+  border: 1px solid var(--border);
   border-radius: 6px;
   background: color-mix(in oklch, var(--card) 50%, transparent);
   margin-bottom: 20px;
@@ -553,11 +551,11 @@
   background: transparent;
   min-width: 0;
   flex: 1;
-  font-size: 11px;
+  font-size: 12px;
 }
 .add-question button {
-  height: 29px;
-  font-size: 10px;
+  height: 32px;
+  font-size: 11px;
 }
 .question-list {
   display: flex;
@@ -587,7 +585,7 @@
 }
 .question-title {
   flex: 1;
-  font-size: 12px;
+  font-size: 14px;
   font-weight: 500;
   min-width: 0;
   line-height: 1.6;
@@ -607,7 +605,7 @@
   vertical-align: middle;
 }
 .difficulty {
-  font: 9px var(--font-mono);
+  font: 10px var(--font-mono);
   padding: 3px 7px;
   border-radius: 4px;
   border: 1px solid color-mix(in oklch, currentColor 17%, transparent);
@@ -619,7 +617,7 @@
   align-items: center;
   gap: 13px;
   margin: 10px 0 15px 46px;
-  font-size: 10px;
+  font-size: 11px;
   color: var(--muted-foreground);
 }
 .question-meta > span {
@@ -634,7 +632,7 @@
 .question-meta button {
   height: auto;
   padding: 0;
-  font-size: 10px;
+  font-size: 11px;
   color: var(--muted-foreground);
 }
 .question-meta button svg {
@@ -666,8 +664,8 @@
   flex-wrap: wrap;
 }
 .revision-buttons button {
-  font-size: 9px;
-  height: 27px;
+  font-size: 11px;
+  height: 32px;
   padding: 0 9px;
   background: transparent;
   box-shadow: none;
@@ -689,7 +687,7 @@
   border: 1px solid var(--border);
   border-radius: 5px;
   padding: 10px;
-  font-size: 11px;
+  font-size: 12px;
   line-height: 1.7;
   min-height: 80px;
   resize: vertical;
@@ -1108,7 +1106,7 @@
     display: none;
   }
   .tracker-layout {
-    grid-template-columns: 230px minmax(0, 1fr);
+    grid-template-columns: 255px minmax(0, 1fr);
     gap: 22px;
   }
   .revision-label {
@@ -1185,6 +1183,8 @@
     overflow-y: auto;
     border-radius: 0;
     padding-top: 25px;
+    background: var(--card);
+    padding-left: 12px;
   }
   .drawer-shade {
     position: fixed;
@@ -1219,7 +1219,7 @@
     gap: 8px;
   }
   .question-title {
-    font-size: 11px;
+    font-size: 13px;
   }
   .question-number {
     min-width: 31px;
@@ -1231,11 +1231,14 @@
   .revision-buttons {
     gap: 5px;
     width: 100%;
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
   }
   .revision-buttons button {
     flex: 1;
     padding: 0 6px;
-    font-size: 8px;
+    font-size: 11px;
+    height: 35px;
     gap: 4px;
   }
   .revision-buttons button svg {
@@ -1289,6 +1292,255 @@
   }
   .panel-header > .icon-muted {
     display: none;
+  }
+}
+.workspace-heading .page-title {
+  margin-top: 7px;
+  font-size: 25px;
+}
+.workspace-heading .eyebrow {
+  letter-spacing: 0;
+  font-size: 10px;
+}
+.workspace-actions {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.workspace-actions button,
+.workspace-actions a {
+  font-size: 12px;
+}
+.kpi-interactive {
+  display: block;
+  height: auto;
+  text-align: left;
+  white-space: normal;
+}
+.kpi-interactive:hover {
+  border-color: var(--muted-foreground);
+  background: var(--secondary);
+}
+.kpi-interactive .kpi-label,
+.kpi-interactive .kpi-value,
+.kpi-interactive .kpi-detail {
+  display: flex;
+}
+.kpi-interactive .mini-progress {
+  display: flex;
+}
+.kpi-interactive .kpi-label {
+  font-weight: 400;
+}
+.collection-link {
+  width: 100%;
+  justify-content: flex-start;
+  margin-bottom: 14px;
+  font-size: 12px;
+  color: var(--muted-foreground);
+}
+.collection-link .tree-count {
+  margin-left: auto;
+}
+.collection-active {
+  background: var(--secondary);
+  color: var(--foreground);
+}
+.pattern-progress {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font: 11px var(--font-mono);
+  color: var(--muted-foreground);
+  padding-top: 33px;
+  white-space: nowrap;
+}
+.panel-edit {
+  width: 26px;
+  height: 26px;
+  color: var(--muted-foreground);
+}
+.panel-edit svg {
+  width: 13px;
+  height: 13px;
+}
+.list-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  border-bottom: 1px solid var(--border);
+  margin-bottom: 16px;
+  padding-bottom: 10px;
+  gap: 12px;
+}
+.status-tabs {
+  display: flex;
+  gap: 2px;
+}
+.status-tabs button {
+  font-size: 11px;
+  color: var(--muted-foreground);
+}
+.status-tabs .status-active {
+  color: var(--foreground);
+  background: var(--secondary);
+}
+.sort-control {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  color: var(--muted-foreground);
+}
+.sort-control select {
+  max-width: 130px;
+  font-size: 11px;
+  background: var(--background);
+  padding: 6px 0;
+  cursor: pointer;
+}
+.clear-search {
+  width: 22px;
+  height: 22px;
+  color: var(--muted-foreground);
+}
+.clear-search svg {
+  width: 12px;
+  height: 12px;
+}
+.search-field:focus-within,
+.add-question:focus-within {
+  border-color: var(--primary);
+}
+.add-question.has-input {
+  background: color-mix(in oklch, var(--primary) 3%, var(--card));
+}
+.difficulty-select {
+  cursor: pointer;
+  max-width: 90px;
+  padding: 4px 5px;
+}
+.difficulty-select option {
+  background: var(--card);
+  color: var(--foreground);
+}
+.question-card.is-mastered {
+  border-left: 2px solid color-mix(in oklch, var(--primary) 55%, var(--border));
+}
+.revision-buttons button:hover {
+  background: var(--secondary);
+  color: var(--foreground);
+  border-color: var(--muted-foreground);
+}
+.revision-buttons button:active {
+  transform: translateY(1px);
+}
+.revision-buttons .master-button[aria-pressed="true"] {
+  background: color-mix(in oklch, var(--primary) 15%, var(--card));
+}
+.notes-section {
+  margin-bottom: 12px;
+}
+.notes-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font: 10px var(--font-mono);
+  color: var(--muted-foreground);
+  margin-bottom: 9px;
+}
+.notes-heading span {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.notes-section .notes-editor {
+  margin-bottom: 0;
+  min-height: 110px;
+  font-family: var(--font-mono);
+}
+@media (max-width: 1000px) {
+  .workspace-actions .date-tag {
+    display: none;
+  }
+  .filters {
+    flex-wrap: wrap;
+  }
+  .search-field {
+    flex: 1;
+    min-width: 180px;
+  }
+  .revision-buttons {
+    gap: 5px;
+  }
+  .revision-buttons button {
+    font-size: 10px;
+    padding: 0 7px;
+  }
+}
+@media (max-width: 800px) {
+  .workspace-heading {
+    flex-wrap: wrap;
+    gap: 15px;
+    margin-bottom: 20px;
+  }
+  .workspace-actions {
+    width: 100%;
+  }
+  .workspace-actions button,
+  .workspace-actions a {
+    flex: 1;
+  }
+  .kpi-grid {
+    margin-bottom: 20px;
+  }
+  .kpi {
+    padding: 13px;
+    min-height: 104px;
+  }
+  .kpi-value {
+    font-size: 24px;
+  }
+  .pattern-progress {
+    padding-top: 8px;
+    font-size: 9px;
+  }
+  .panel-header {
+    flex-wrap: wrap;
+    gap: 5px;
+  }
+  .filters {
+    margin-top: 15px;
+  }
+  .search-field {
+    width: 100%;
+    flex-basis: 100%;
+  }
+  .list-toolbar {
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+  .status-tabs button {
+    padding: 0 10px;
+  }
+  .sort-control {
+    margin-left: auto;
+  }
+  .revision-buttons button {
+    font-size: 11px;
+  }
+  .question-meta {
+    margin-left: 0;
+    margin-top: 12px;
+  }
+  .tree-name {
+    white-space: normal;
+    line-height: 1.4;
+  }
+  .tree-row {
+    min-height: 38px;
+  }
+  .sidebar.open {
+    padding-right: 12px;
   }
 }
 @media (prefers-reduced-motion: reduce) {

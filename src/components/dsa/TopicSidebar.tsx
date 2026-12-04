@@ -10,6 +10,7 @@ import {
   Layers,
   X,
   HardDrive,
+  ListFilter,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useDsa } from "./DsaProvider";
@@ -134,6 +135,17 @@ export function TopicSidebar({ open, onClose }: { open: boolean; onClose: () => 
             )}
           </div>
         </div>
+        <Button
+          variant="ghost"
+          className={`collection-link ${selected === "all" ? "collection-active" : ""}`}
+          onClick={() => {
+            setSelected("all");
+            onClose();
+          }}
+        >
+          <ListFilter />
+          All questions<span className="tree-count">{state.questions.length}</span>
+        </Button>
         {state.topics.map((topic) => (
           <div key={topic.id}>
             <div className="tree-row tree-topic">

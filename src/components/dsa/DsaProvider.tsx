@@ -41,6 +41,8 @@ export function DsaProvider({ children }: { children: ReactNode }) {
   const update = (change: (current: DsaState) => DsaState) =>
     setState((current) => change(current));
   const revise = (id: string, action: RevisionAction) => {
+    const previous = state.questions.find((q) => q.id === id);
+    if (!previous) return;
     update((current) => ({
       ...current,
       questions: current.questions.map((q) => (q.id === id ? reviseQuestion(q, action) : q)),
@@ -48,8 +50,23 @@ export function DsaProvider({ children }: { children: ReactNode }) {
     }));
     toast.success(
       action === "mastered"
-        ? "Question mastered. Nicely done!"
-        : `Revision scheduled ${action === 1 ? "for tomorrow" : action === 2 ? "for the day after" : "for next week"}.`,
+        ? `#${previous.number} marked mastered`
+        : `#${previous.number} scheduled ${action === 1 ? "for tomorrow" : action === 2 ? "in 2 days" : "in 7 days"}`,
+      {
+        duration: 6000,
+        action: {
+          label: "Undo",
+          onClick: () => {
+            update((current) => ({
+              ...current,
+              questions: current.questions.map((q) =>
+                q.id === id ? { ...q, mastered: previous.mastered, dueDate: previous.dueDate } : q,
+              ),
+            }));
+            toast.info("Revision undone");
+          },
+        },
+      },
     );
   };
   return (
