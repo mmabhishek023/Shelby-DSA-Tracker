@@ -1,24 +1,54 @@
-# Pixel Perfect Replica
+# DSA Quest Tracker
 
-Implement exactly the screenshot and nothing else
+A sleek, dark-mode Data Structures & Algorithms tracker built with **Vite + React + TypeScript + Tailwind CSS + Supabase** (PostgreSQL with Row Level Security, Auth, and Deno Edge Functions).
 
-This project was built with [Lovable](https://lovable.dev).
+## Features
+- **Pattern-First Hierarchy**: Organize problems by `Topic → Pattern → Sub-Pattern` with live counts, topic progress bars, inline creation, rename, and delete.
+- **Add by LeetCode #**: Auto-fetches problem title, slug, difficulty, and URL via the `fetch-leetcode-problem` Edge Function (with manual fallback modal).
+- **Spaced Repetition**: Quick reschedule buttons (`+1d`, `+2d`, `+7d`, `Mastered`) and a **Today's Revisions** queue with a pulsing due-count badge.
+- **AI Sheet Importer**: Upload `.csv`, `.xlsx`, or `.txt` files (or paste LeetCode URLs) and structure them with **Gemini 2.5 Flash** or **ChatGPT (gpt-4o-mini)** before merging into your tree.
+- **Sunday Contest Mode**: 60-minute blind contest simulator with `3–5` random non-mastered problems, hidden patterns with reveal toggle, and contest history saved to `sunday_contests`.
+- **Demo Mode (LocalStorage)**: Works immediately out of the box without Supabase keys.
 
-## Build with Lovable
+---
 
-Continue developing this project in the [Lovable editor](https://lovable.dev/projects/634f9fed-6d69-4d0b-a9e4-756f4cca1837).
+## Quick Start (Local)
 
-- **Ship faster**: describe what you want to build and Lovable handles the code.
-- **Stay in sync**: every change made in Lovable is committed straight to this repository.
-- **Full ownership**: this code is yours. Push to `main` on GitHub and your changes sync back into Lovable, ready for your next prompt.
-
-## Development
-
-Prefer working locally? You need Node.js and npm — [install with nvm](https://github.com/nvm-sh/nvm#installing-and-updating).
-
-```sh
-git clone <this-repository-url>
-cd <repository-name>
-npm i
+```bash
+npm install
+cp .env.example .env
+# Fill in VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY (or use Demo Mode)
 npm run dev
+```
+
+---
+
+## Supabase Setup
+
+### 1. Run the Database Schema
+Open your Supabase project **Dashboard → SQL Editor → New Query**, paste the contents of `supabase/schema.sql`, and click **Run** (or execute via Supabase CLI):
+
+```bash
+supabase db push --file supabase/schema.sql
+```
+
+### 2. Set Edge Function Secrets
+Configure your AI provider keys in Supabase secrets:
+
+```bash
+supabase secrets set GEMINI_API_KEY=your_gemini_api_key
+supabase secrets set OPENAI_API_KEY=your_openai_api_key
+```
+
+### 3. Deploy Both Edge Functions
+
+```bash
+supabase functions deploy fetch-leetcode-problem
+supabase functions deploy analyze-dsa-sheet
+```
+
+### 4. Production Build
+
+```bash
+npm run build
 ```
