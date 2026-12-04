@@ -1,4 +1,5 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
+import type { Session } from '@supabase/supabase-js';
 import { toast } from 'sonner';
 import { isSupabaseConfigured, supabase } from '../lib/supabase';
 import { createDemoSeed } from '../lib/demoSeed';
@@ -35,6 +36,9 @@ let cachedLeetCodeAll: LeetCodeAllPair[] | null = null;
 
 interface DsaContextValue {
   isLocalFallback: boolean;
+  authChecked: boolean;
+  session: Session | null;
+  signOut: () => Promise<void>;
   isLoading: boolean;
   data: DsaStoreData;
   resetLocalData: () => void;
@@ -112,6 +116,8 @@ function loadLocalData(): DsaStoreData {
 
 export function DsaProvider({ children }: { children: React.ReactNode }) {
   const isLocalFallback = !isSupabaseConfigured || !supabase;
+  const [authChecked, setAuthChecked] = useState<boolean>(isLocalFallback);
+  const [session, setSession] = useState<Session | null>(null);
   const [isLoading, setIsLoading] = useState<boolean>(true);
   const [data, setData] = useState<DsaStoreData>({
     leetcodeUsername: '',
@@ -170,13 +176,59 @@ export function DsaProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   useEffect(() => {
-    if (isLocalFallback) {
+    let active = true;
+
+    if (isLocalFallback || !supabase) {
       setData(loadLocalData());
+      setAuthChecked(true);
       setIsLoading(false);
-    } else {
-      loadSupabaseData();
+      return () => {
+        active = false;
+      };
     }
+
+    supabase.auth.getSession().then(({ data: sessionData }) => {
+      if (!active) return;
+      const currentSession = sessionData.session ?? null;
+      setSession(currentSession);
+      setAuthChecked(true);
+      if (currentSession) {
+        loadSupabaseData();
+      } else {
+        setIsLoading(false);
+      }
+    });
+
+    const { data: authListener } = supabase.auth.onAuthStateChange((_event, newSession) => {
+      if (!active) return;
+      setSession(newSession);
+      setAuthChecked(true);
+      if (newSession) {
+        loadSupabaseData();
+      } else {
+        setData({
+          leetcodeUsername: '',
+          topics: [],
+          patterns: [],
+          subPatterns: [],
+          questions: [],
+          contests: [],
+        });
+        setIsLoading(false);
+      }
+    });
+
+    return () => {
+      active = false;
+      authListener.subscription.unsubscribe();
+    };
   }, [isLocalFallback, loadSupabaseData]);
+
+  const signOut = useCallback(async () => {
+    if (!supabase) return;
+    await supabase.auth.signOut();
+    toast.info('Signed out');
+  }, []);
 
   const resetLocalData = useCallback(() => {
     const fresh = createDemoSeed();
@@ -1169,6 +1221,9 @@ export function DsaProvider({ children }: { children: React.ReactNode }) {
   const value = useMemo<DsaContextValue>(
     () => ({
       isLocalFallback,
+      authChecked,
+      session,
+      signOut,
       isLoading,
       data,
       resetLocalData,
@@ -1197,6 +1252,9 @@ export function DsaProvider({ children }: { children: React.ReactNode }) {
     }),
     [
       isLocalFallback,
+      authChecked,
+      session,
+      signOut,
       isLoading,
       data,
       resetLocalData,

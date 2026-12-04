@@ -5,6 +5,7 @@ import {
   ExternalLink,
   GitBranch,
   Layers,
+  LogOut,
   Menu,
   RotateCcw,
   Settings,
@@ -33,7 +34,7 @@ export function Navbar({
   onOpenMobileSidebar,
   onReplayIntro,
 }: NavbarProps) {
-  const { data, isLocalFallback, resetLocalData, updateLeetCodeUsername } = useDsa();
+  const { data, isLocalFallback, resetLocalData, updateLeetCodeUsername, signOut } = useDsa();
   const { isSundayNow: sundayActive } = useLocalClock();
   const [editingProfile, setEditingProfile] = useState(false);
   const [draftUsername, setDraftUsername] = useState(data.leetcodeUsername);
@@ -195,6 +196,17 @@ export function Navbar({
                 <RotateCcw className="h-3.5 w-3.5" />
               </button>
             </>
+          )}
+          {!isLocalFallback && (
+            <button
+              type="button"
+              onClick={signOut}
+              title="Sign out"
+              aria-label="Sign out"
+              className="p-1.5 rounded-lg border border-zinc-800 bg-[#111114] text-zinc-400 hover:text-rose-400 hover:border-rose-500/30 transition cursor-pointer"
+            >
+              <LogOut className="h-3.5 w-3.5" />
+            </button>
           )}
         </div>
       </div>
