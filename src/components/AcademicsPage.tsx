@@ -76,7 +76,8 @@ export function AcademicsPage({ onBackToDsa }: AcademicsPageProps) {
   const [collapsedUnits, setCollapsedUnits] = useState<Record<string, boolean>>({});
   const [editingUnit, setEditingUnit] = useState<{ id: string; name: string } | null>(null);
   const [confirmDeleteUnitId, setConfirmDeleteUnitId] = useState<string | null>(null);
-  const [addMenuUnitId, setAddMenuUnitId] = useState<string | null>(null);
+  const [creatingModalUnit, setCreatingModalUnit] = useState(false);
+  const [modalNewUnitName, setModalNewUnitName] = useState('');
 
   // Workspace Filters
   const [searchQuery, setSearchQuery] = useState('');
@@ -322,7 +323,37 @@ export function AcademicsPage({ onBackToDsa }: AcademicsPageProps) {
     setFormNoteText('');
     setSelectedFiles([]);
     setUploadProgress(null);
-    setAddMenuUnitId(null);
+    setCreatingModalUnit(false);
+    setModalNewUnitName('');
+  };
+
+  const handleCreateUnitInModal = async () => {
+    if (!selectedSubjectId || !modalNewUnitName.trim()) return;
+    try {
+      const created = await createUnit(selectedSubjectId, modalNewUnitName);
+      setUnits((prev) => [...prev, created]);
+      setFormUnitId(created.id);
+      setModalNewUnitName('');
+      setCreatingModalUnit(false);
+      toast.success(`Created "${created.name}"`);
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : 'Failed to create unit');
+    }
+  };
+
+  const handleCreateUnitFromResource = async (res: AcademicResource) => {
+    if (!selectedSubjectId) return;
+    try {
+      const created = await createUnit(selectedSubjectId, res.title);
+      await assignResourceUnit(res.id, created.id);
+      setUnits((prev) => [...prev, created]);
+      setResources((prev) =>
+        prev.map((r) => (r.id === res.id ? { ...r, unit_id: created.id } : r)),
+      );
+      toast.success(`Created Unit "${created.name}" and moved card inside`);
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : 'Could not create unit from card');
+    }
   };
 
   const handleSubmitModal = async (e: React.FormEvent) => {
@@ -499,20 +530,36 @@ export function AcademicsPage({ onBackToDsa }: AcademicsPageProps) {
             </button>
           </div>
 
-          {showUnitAssign && subjectUnits.length > 0 && (
-            <select
-              value={res.unit_id ?? ''}
-              onChange={(e) => handleMoveToUnit(res.id, e.target.value || null)}
-              aria-label="Move to Unit"
-              className="w-full rounded-lg bg-slate-50 border border-slate-200 px-2.5 py-1.5 text-[11px] text-slate-700 focus:outline-none focus:border-[#1d4ed8]"
-            >
-              <option value="">Move to Unit...</option>
-              {subjectUnits.map((u) => (
-                <option key={u.id} value={u.id}>
-                  {u.name}
-                </option>
-              ))}
-            </select>
+          {showUnitAssign && (
+            <div className="space-y-1.5">
+              <div className="flex items-center gap-1.5">
+                <select
+                  value={res.unit_id ?? ''}
+                  onChange={(e) => handleMoveToUnit(res.id, e.target.value || null)}
+                  aria-label="Move to Unit"
+                  className="flex-1 min-w-0 rounded-lg bg-slate-50 border border-slate-200 px-2 py-1.5 text-[11px] text-slate-700 focus:outline-none focus:border-[#1d4ed8]"
+                >
+                  <option value="">Move to Unit...</option>
+                  {subjectUnits.map((u) => (
+                    <option key={u.id} value={u.id}>
+                      {u.name}
+                    </option>
+                  ))}
+                </select>
+
+                {!res.unit_id && (
+                  <button
+                    type="button"
+                    onClick={() => handleCreateUnitFromResource(res)}
+                    title={`Create Unit "${res.title}" from this`}
+                    className="inline-flex items-center gap-1 px-2 py-1.5 rounded-lg bg-blue-50 hover:bg-blue-100 border border-blue-200 text-[10px] font-medium text-[#1e3a8a] shrink-0 cursor-pointer"
+                  >
+                    <FolderPlus className="h-3 w-3" />
+                    <span>Create Unit from this</span>
+                  </button>
+                )}
+              </div>
+            </div>
           )}
 
           <div className="flex items-center justify-between pt-2 border-t border-slate-100 text-[11px] text-slate-400">
@@ -949,139 +996,73 @@ export function AcademicsPage({ onBackToDsa }: AcademicsPageProps) {
                   {subjectUnits.map((unit) => {
                     const unitRes = subjectResources.filter((r) => r.unit_id === unit.id);
                     const isCollapsed = Boolean(collapsedUnits[unit.id]);
-                    const menuOpen = addMenuUnitId === unit.id;
 
                     return (
                       <section
                         key={unit.id}
-                        className="bg-white border border-slate-200 rounded-2xl shadow-xs overflow-visible"
+                        className="bg-white border border-slate-200 rounded-2xl shadow-xs overflow-hidden"
                       >
                         {/* Unit Header */}
-                        <div className="px-4 py-3.5 border-b border-slate-100 flex flex-wrap items-center justify-between gap-2 bg-slate-50/60 rounded-t-2xl">
-                          <div className="flex items-center gap-2 min-w-0 flex-1">
-                            <button
-                              type="button"
-                              onClick={() =>
-                                setCollapsedUnits((prev) => ({ ...prev, [unit.id]: !isCollapsed }))
-                              }
-                              className="p-1 rounded-lg hover:bg-slate-200/70 text-slate-600 cursor-pointer shrink-0"
-                            >
-                              {isCollapsed ? (
-                                <ChevronRight className="h-4 w-4" />
-                              ) : (
-                                <ChevronDown className="h-4 w-4" />
-                              )}
-                            </button>
-
-                            {editingUnit?.id === unit.id ? (
-                              <form onSubmit={handleRenameUnit} className="flex-1 max-w-xs">
-                                <input
-                                  autoFocus
-                                  value={editingUnit.name}
-                                  onChange={(e) =>
-                                    setEditingUnit({ ...editingUnit, name: e.target.value })
-                                  }
-                                  onBlur={() => setEditingUnit(null)}
-                                  className="w-full rounded-lg bg-white border border-[#1d4ed8] px-2.5 py-1 text-xs font-semibold text-slate-900"
-                                />
-                              </form>
-                            ) : (
+                        <div className="px-4 py-3.5 border-b border-slate-100 flex flex-col lg:flex-row lg:items-center justify-between gap-2.5 bg-slate-50/60">
+                          <div className="flex items-center justify-between gap-2 min-w-0">
+                            <div className="flex items-center gap-2 min-w-0 flex-1">
                               <button
                                 type="button"
                                 onClick={() =>
-                                  setCollapsedUnits((prev) => ({
-                                    ...prev,
-                                    [unit.id]: !isCollapsed,
-                                  }))
+                                  setCollapsedUnits((prev) => ({ ...prev, [unit.id]: !isCollapsed }))
                                 }
-                                className="flex items-center gap-2 min-w-0 text-left cursor-pointer"
+                                className="p-1 rounded-lg hover:bg-slate-200/70 text-slate-600 cursor-pointer shrink-0"
                               >
-                                <Layers className="h-4 w-4 text-[#1e3a8a] shrink-0" />
-                                <h2 className="text-sm font-bold text-[#0f172a] truncate">
-                                  {unit.name}
-                                </h2>
-                                <span className="px-2 py-0.5 rounded-full text-[11px] font-mono bg-blue-50 text-[#1e3a8a] border border-blue-200 shrink-0">
-                                  {unitRes.length}
-                                </span>
-                              </button>
-                            )}
-                          </div>
-
-                          <div className="flex items-center gap-1.5 shrink-0 relative">
-                            {/* Prominent + Add More button */}
-                            <div className="relative">
-                              <button
-                                type="button"
-                                onClick={() => setAddMenuUnitId(menuOpen ? null : unit.id)}
-                                className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-[#1e3a8a] hover:bg-[#1d4ed8] text-white text-xs font-medium transition cursor-pointer"
-                              >
-                                <Plus className="h-3.5 w-3.5" />
-                                <span>Add More</span>
+                                {isCollapsed ? (
+                                  <ChevronRight className="h-4 w-4" />
+                                ) : (
+                                  <ChevronDown className="h-4 w-4" />
+                                )}
                               </button>
 
-                              {menuOpen && (
-                                <div className="absolute right-0 mt-1.5 w-44 rounded-xl bg-white border border-slate-200 shadow-xl py-1 z-30">
-                                  <button
-                                    type="button"
-                                    onClick={() =>
-                                      openModal('upload', { unitId: unit.id, category: 'notes' })
+                              {editingUnit?.id === unit.id ? (
+                                <form onSubmit={handleRenameUnit} className="flex-1 max-w-xs">
+                                  <input
+                                    autoFocus
+                                    value={editingUnit.name}
+                                    onChange={(e) =>
+                                      setEditingUnit({ ...editingUnit, name: e.target.value })
                                     }
-                                    className="w-full px-3 py-2 text-left text-xs text-slate-700 hover:bg-blue-50 hover:text-[#1e3a8a] flex items-center gap-2 cursor-pointer"
-                                  >
-                                    <UploadCloud className="h-3.5 w-3.5" />
-                                    Add PDF / Photos
-                                  </button>
-                                  <button
-                                    type="button"
-                                    onClick={() =>
-                                      openModal('upload', { unitId: unit.id, category: 'pyq' })
-                                    }
-                                    className="w-full px-3 py-2 text-left text-xs text-slate-700 hover:bg-blue-50 hover:text-[#1e3a8a] flex items-center gap-2 cursor-pointer"
-                                  >
-                                    <FileText className="h-3.5 w-3.5" />
-                                    Add PYQ
-                                  </button>
-                                  <button
-                                    type="button"
-                                    onClick={() =>
-                                      openModal('note', { unitId: unit.id, category: 'notes' })
-                                    }
-                                    className="w-full px-3 py-2 text-left text-xs text-slate-700 hover:bg-blue-50 hover:text-[#1e3a8a] flex items-center gap-2 cursor-pointer"
-                                  >
-                                    <StickyNote className="h-3.5 w-3.5" />
-                                    Add Note
-                                  </button>
-                                </div>
+                                    onBlur={() => setEditingUnit(null)}
+                                    className="w-full rounded-lg bg-white border border-[#1d4ed8] px-2.5 py-1 text-xs font-semibold text-slate-900"
+                                  />
+                                </form>
+                              ) : (
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    setCollapsedUnits((prev) => ({
+                                      ...prev,
+                                      [unit.id]: !isCollapsed,
+                                    }))
+                                  }
+                                  className="flex items-center gap-2 min-w-0 text-left cursor-pointer"
+                                >
+                                  <Layers className="h-4 w-4 text-[#1e3a8a] shrink-0" />
+                                  <h2 className="text-sm font-bold text-[#0f172a] truncate">
+                                    {unit.name}
+                                  </h2>
+                                  <span className="px-2 py-0.5 rounded-full text-[11px] font-mono bg-blue-50 text-[#1e3a8a] border border-blue-200 shrink-0">
+                                    {unitRes.length}
+                                  </span>
+                                </button>
                               )}
                             </div>
 
-                            <button
-                              type="button"
-                              title="Rename unit"
-                              onClick={() => setEditingUnit({ id: unit.id, name: unit.name })}
-                              className="p-1.5 rounded-lg text-slate-400 hover:text-[#0f172a] hover:bg-slate-100 cursor-pointer"
-                            >
-                              <Edit2 className="h-3.5 w-3.5" />
-                            </button>
-
-                            {confirmDeleteUnitId === unit.id ? (
-                              <div className="inline-flex items-center gap-1">
-                                <button
-                                  type="button"
-                                  onClick={() => handleDeleteUnit(unit.id)}
-                                  className="px-2 py-1 rounded bg-rose-600 text-white text-[10px] font-medium cursor-pointer"
-                                >
-                                  Del
-                                </button>
-                                <button
-                                  type="button"
-                                  onClick={() => setConfirmDeleteUnitId(null)}
-                                  className="px-1.5 py-1 rounded border border-slate-300 text-[10px] text-slate-600 cursor-pointer"
-                                >
-                                  No
-                                </button>
-                              </div>
-                            ) : (
+                            <div className="flex items-center gap-1 lg:hidden">
+                              <button
+                                type="button"
+                                title="Rename unit"
+                                onClick={() => setEditingUnit({ id: unit.id, name: unit.name })}
+                                className="p-1.5 rounded-lg text-slate-400 hover:text-[#0f172a] hover:bg-slate-100 cursor-pointer"
+                              >
+                                <Edit2 className="h-3.5 w-3.5" />
+                              </button>
                               <button
                                 type="button"
                                 title="Delete unit"
@@ -1090,9 +1071,103 @@ export function AcademicsPage({ onBackToDsa }: AcademicsPageProps) {
                               >
                                 <Trash2 className="h-3.5 w-3.5" />
                               </button>
-                            )}
+                            </div>
+                          </div>
+
+                          <div className="flex flex-wrap items-center gap-1.5 shrink-0">
+                            <button
+                              type="button"
+                              onClick={() =>
+                                openModal('upload', { unitId: unit.id, category: 'notes' })
+                              }
+                              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-[#1e3a8a] hover:bg-[#1d4ed8] text-white text-[11px] font-medium transition cursor-pointer"
+                            >
+                              <UploadCloud className="h-3 w-3" />
+                              + Add PDF / Photo
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() =>
+                                openModal('upload', { unitId: unit.id, category: 'pyq' })
+                              }
+                              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-[#0f172a] hover:bg-[#1e3a8a] text-white text-[11px] font-medium transition cursor-pointer"
+                            >
+                              <FileText className="h-3 w-3" />
+                              + Add PYQ
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() =>
+                                openModal('note', { unitId: unit.id, category: 'notes' })
+                              }
+                              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-white hover:bg-slate-100 border border-slate-300 text-[#0f172a] text-[11px] font-medium transition cursor-pointer"
+                            >
+                              <StickyNote className="h-3 w-3 text-[#1e3a8a]" />
+                              + Add Note
+                            </button>
+
+                            <div className="hidden lg:flex items-center gap-1 ml-1">
+                              <button
+                                type="button"
+                                title="Rename unit"
+                                onClick={() => setEditingUnit({ id: unit.id, name: unit.name })}
+                                className="p-1.5 rounded-lg text-slate-400 hover:text-[#0f172a] hover:bg-slate-100 cursor-pointer"
+                              >
+                                <Edit2 className="h-3.5 w-3.5" />
+                              </button>
+
+                              {confirmDeleteUnitId === unit.id ? (
+                                <div className="inline-flex items-center gap-1">
+                                  <button
+                                    type="button"
+                                    onClick={() => handleDeleteUnit(unit.id)}
+                                    className="px-2 py-1 rounded bg-rose-600 text-white text-[10px] font-medium cursor-pointer"
+                                  >
+                                    Del
+                                  </button>
+                                  <button
+                                    type="button"
+                                    onClick={() => setConfirmDeleteUnitId(null)}
+                                    className="px-1.5 py-1 rounded border border-slate-300 text-[10px] text-slate-600 cursor-pointer"
+                                  >
+                                    No
+                                  </button>
+                                </div>
+                              ) : (
+                                <button
+                                  type="button"
+                                  title="Delete unit"
+                                  onClick={() => setConfirmDeleteUnitId(unit.id)}
+                                  className="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 cursor-pointer"
+                                >
+                                  <Trash2 className="h-3.5 w-3.5" />
+                                </button>
+                              )}
+                            </div>
                           </div>
                         </div>
+
+                        {confirmDeleteUnitId === unit.id && (
+                          <div className="lg:hidden px-4 py-2 bg-rose-50 border-b border-rose-200 flex items-center justify-between text-xs">
+                            <span className="text-rose-700 font-medium">Delete {unit.name}?</span>
+                            <div className="flex gap-1.5">
+                              <button
+                                type="button"
+                                onClick={() => handleDeleteUnit(unit.id)}
+                                className="px-2.5 py-1 rounded bg-rose-600 text-white text-[11px] font-medium cursor-pointer"
+                              >
+                                Confirm
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => setConfirmDeleteUnitId(null)}
+                                className="px-2.5 py-1 rounded border border-slate-300 bg-white text-[11px] text-slate-600 cursor-pointer"
+                              >
+                                Cancel
+                              </button>
+                            </div>
+                          </div>
+                        )}
 
                         {/* Unit Body */}
                         {!isCollapsed && (
@@ -1198,19 +1273,47 @@ export function AcademicsPage({ onBackToDsa }: AcademicsPageProps) {
             <form onSubmit={handleSubmitModal} className="space-y-3.5">
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-xs font-medium text-slate-600 mb-1">Unit</label>
-                  <select
-                    value={formUnitId}
-                    onChange={(e) => setFormUnitId(e.target.value)}
-                    className="w-full rounded-xl bg-slate-50 border border-slate-300 px-3 py-2 text-xs text-slate-900"
-                  >
-                    <option value="">Unassigned</option>
-                    {subjectUnits.map((u) => (
-                      <option key={u.id} value={u.id}>
-                        {u.name}
-                      </option>
-                    ))}
-                  </select>
+                  <div className="flex items-center justify-between mb-1">
+                    <label className="block text-xs font-medium text-slate-600">Unit</label>
+                    <button
+                      type="button"
+                      onClick={() => setCreatingModalUnit((v) => !v)}
+                      className="text-[11px] font-medium text-[#1d4ed8] hover:underline cursor-pointer"
+                    >
+                      {creatingModalUnit ? 'Cancel' : '+ New Unit'}
+                    </button>
+                  </div>
+                  {creatingModalUnit ? (
+                    <div className="flex gap-1.5">
+                      <input
+                        autoFocus
+                        value={modalNewUnitName}
+                        onChange={(e) => setModalNewUnitName(e.target.value)}
+                        placeholder="e.g. Unit 1"
+                        className="flex-1 min-w-0 rounded-xl bg-slate-50 border border-[#1d4ed8] px-2.5 py-1.5 text-xs text-slate-900"
+                      />
+                      <button
+                        type="button"
+                        onClick={handleCreateUnitInModal}
+                        className="px-2.5 py-1.5 rounded-xl bg-[#1e3a8a] text-white text-xs font-medium cursor-pointer"
+                      >
+                        Add
+                      </button>
+                    </div>
+                  ) : (
+                    <select
+                      value={formUnitId}
+                      onChange={(e) => setFormUnitId(e.target.value)}
+                      className="w-full rounded-xl bg-slate-50 border border-slate-300 px-3 py-2 text-xs text-slate-900"
+                    >
+                      <option value="">All Resources / No Unit</option>
+                      {subjectUnits.map((u) => (
+                        <option key={u.id} value={u.id}>
+                          {u.name}
+                        </option>
+                      ))}
+                    </select>
+                  )}
                 </div>
 
                 <div>
