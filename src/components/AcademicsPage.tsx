@@ -341,16 +341,22 @@ export function AcademicsPage({ onBackToDsa }: AcademicsPageProps) {
     }
   };
 
-  const handleCreateUnitFromResource = async (res: AcademicResource) => {
+  const handleAddMoreToStandaloneCard = async (res: AcademicResource) => {
     if (!selectedSubjectId) return;
     try {
-      const created = await createUnit(selectedSubjectId, res.title);
-      await assignResourceUnit(res.id, created.id);
-      setUnits((prev) => [...prev, created]);
-      setResources((prev) =>
-        prev.map((r) => (r.id === res.id ? { ...r, unit_id: created.id } : r)),
+      const existing = subjectUnits.find(
+        (u) => u.name.trim().toLowerCase() === res.title.trim().toLowerCase(),
       );
-      toast.success(`Created Unit "${created.name}" and moved card inside`);
+      const targetUnit = existing ?? (await createUnit(selectedSubjectId, res.title));
+      if (!existing) {
+        setUnits((prev) => [...prev, targetUnit]);
+      }
+      await assignResourceUnit(res.id, targetUnit.id);
+      setResources((prev) =>
+        prev.map((r) => (r.id === res.id ? { ...r, unit_id: targetUnit.id } : r)),
+      );
+      toast.success(`Opened "${targetUnit.name}" — add more PDFs, photos, or notes`);
+      openModal('upload', { unitId: targetUnit.id, category: res.category });
     } catch (err) {
       toast.error(err instanceof Error ? err.message : 'Could not create unit from card');
     }
@@ -550,12 +556,12 @@ export function AcademicsPage({ onBackToDsa }: AcademicsPageProps) {
                 {!res.unit_id && (
                   <button
                     type="button"
-                    onClick={() => handleCreateUnitFromResource(res)}
-                    title={`Create Unit "${res.title}" from this`}
-                    className="inline-flex items-center gap-1 px-2 py-1.5 rounded-lg bg-blue-50 hover:bg-blue-100 border border-blue-200 text-[10px] font-medium text-[#1e3a8a] shrink-0 cursor-pointer"
+                    onClick={() => handleAddMoreToStandaloneCard(res)}
+                    title={`Convert "${res.title}" into a Unit and add more content`}
+                    className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-[#1e3a8a] hover:bg-[#1d4ed8] text-[10px] font-medium text-white shrink-0 cursor-pointer transition"
                   >
-                    <FolderPlus className="h-3 w-3" />
-                    <span>Create Unit from this</span>
+                    <Plus className="h-3 w-3" />
+                    <span>Add More to This</span>
                   </button>
                 )}
               </div>
@@ -1080,10 +1086,10 @@ export function AcademicsPage({ onBackToDsa }: AcademicsPageProps) {
                               onClick={() =>
                                 openModal('upload', { unitId: unit.id, category: 'notes' })
                               }
-                              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-[#1e3a8a] hover:bg-[#1d4ed8] text-white text-[11px] font-medium transition cursor-pointer"
+                              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-[#1e3a8a] hover:bg-[#1d4ed8] text-white text-[11px] font-semibold shadow-xs transition cursor-pointer"
                             >
-                              <UploadCloud className="h-3 w-3" />
-                              + Add PDF / Photo
+                              <Plus className="h-3.5 w-3.5" />
+                              + Add Content
                             </button>
                             <button
                               type="button"
@@ -1191,6 +1197,21 @@ export function AcademicsPage({ onBackToDsa }: AcademicsPageProps) {
                             ) : (
                               <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-4">
                                 {unitRes.map((res) => renderResourceCard(res, true))}
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    openModal('upload', { unitId: unit.id, category: 'notes' })
+                                  }
+                                  className="min-h-[160px] rounded-2xl border-2 border-dashed border-slate-200 hover:border-[#1d4ed8] bg-slate-50/50 hover:bg-blue-50/40 flex flex-col items-center justify-center gap-2 p-4 text-slate-500 hover:text-[#1e3a8a] transition cursor-pointer"
+                                >
+                                  <Plus className="h-6 w-6" />
+                                  <span className="text-xs font-semibold">
+                                    + Add Content to {unit.name}
+                                  </span>
+                                  <span className="text-[11px] text-slate-400">
+                                    PDFs, Photos, PYQs, or Notes
+                                  </span>
+                                </button>
                               </div>
                             )}
                           </div>
