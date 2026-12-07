@@ -6,6 +6,11 @@
     --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
   }
 
+  html,
+  body {
+    overflow-x: hidden;
+  }
+
   body {
     font-family: var(--font-sans);
     background-color: #09090b;
@@ -15,6 +20,15 @@
   code, pre, .font-mono {
     font-family: var(--font-mono);
   }
+}
+
+/* Hide scrollbars cleanly for mobile horizontal pill bars */
+.scrollbar-none {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+.scrollbar-none::-webkit-scrollbar {
+  display: none;
 }
 
 /* Custom sleek dark scrollbars */

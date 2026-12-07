@@ -716,56 +716,69 @@ export function TrackerTab({
   );
 
   return (
-    <div className="max-w-7xl mx-auto px-3 sm:px-6 py-5 space-y-5">
+    <div className="max-w-7xl mx-auto px-3 sm:px-6 py-4 sm:py-5 space-y-4 sm:space-y-5">
       {/* Top KPI Strip */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
-        <div className="bg-[#111114] border border-zinc-800 rounded-xl p-4">
+      <div className="grid grid-cols-2 md:grid-cols-4 gap-2.5 sm:gap-3">
+        <div className="bg-[#111114] border border-zinc-800 rounded-xl p-3 sm:p-4">
           <div className="flex items-center justify-between text-xs text-zinc-400 mb-1">
             <span>Total Questions</span>
             <Layers className="h-4 w-4 text-zinc-500" />
           </div>
-          <p className="text-2xl font-mono font-semibold text-zinc-100">{kpis.total}</p>
+          <p className="text-xl sm:text-2xl font-mono font-semibold text-zinc-100">{kpis.total}</p>
         </div>
 
-        <div className="bg-[#111114] border border-zinc-800 rounded-xl p-4">
+        <div className="bg-[#111114] border border-zinc-800 rounded-xl p-3 sm:p-4">
           <div className="flex items-center justify-between text-xs text-zinc-400 mb-1">
             <span>Mastered</span>
             <Target className="h-4 w-4 text-emerald-400" />
           </div>
           <div className="flex items-baseline gap-2">
-            <p className="text-2xl font-mono font-semibold text-emerald-400">{kpis.masteredPct}%</p>
+            <p className="text-xl sm:text-2xl font-mono font-semibold text-emerald-400">{kpis.masteredPct}%</p>
             <span className="text-xs font-mono text-zinc-500">
               ({kpis.mastered}/{kpis.total})
             </span>
           </div>
         </div>
 
-        <div className="bg-[#111114] border border-zinc-800 rounded-xl p-4">
+        <div className="bg-[#111114] border border-zinc-800 rounded-xl p-3 sm:p-4">
           <div className="flex items-center justify-between text-xs text-zinc-400 mb-1">
             <span>Due Today</span>
             <Sparkles className="h-4 w-4 text-amber-400" />
           </div>
-          <p className={`text-2xl font-mono font-semibold ${kpis.dueToday > 0 ? 'text-rose-400' : 'text-zinc-100'}`}>
+          <p className={`text-xl sm:text-2xl font-mono font-semibold ${kpis.dueToday > 0 ? 'text-rose-400' : 'text-zinc-100'}`}>
             {kpis.dueToday}
           </p>
         </div>
 
-        <div className="bg-[#111114] border border-zinc-800 rounded-xl p-4">
+        <div className="bg-[#111114] border border-zinc-800 rounded-xl p-3 sm:p-4">
           <div className="flex items-center justify-between text-xs text-zinc-400 mb-1">
             <span>Revision Streak</span>
             <Flame className="h-4 w-4 text-amber-400" />
           </div>
-          <p className="text-2xl font-mono font-semibold text-zinc-100">
+          <p className="text-xl sm:text-2xl font-mono font-semibold text-zinc-100">
             {kpis.streak} <span className="text-xs font-sans font-normal text-zinc-500">days</span>
           </p>
         </div>
       </div>
 
+      {/* Prominent Mobile Sidebar Trigger */}
+      <button
+        type="button"
+        onClick={() => setMobileSidebarOpen(true)}
+        className="md:hidden w-full flex items-center justify-between px-4 py-2.5 rounded-xl bg-[#111114] border border-zinc-800 hover:border-indigo-500/40 text-xs font-medium text-zinc-200 transition cursor-pointer"
+      >
+        <span className="flex items-center gap-2">
+          <FolderTree className="h-4 w-4 text-indigo-400" />
+          <span>Browse Topics &amp; Patterns</span>
+        </span>
+        <ChevronRight className="h-4 w-4 text-zinc-500" />
+      </button>
+
       {/* Main Split Layout */}
       <div className="flex gap-5 items-start">
         {/* Desktop Collapsible Sidebar */}
         <aside
-          className={`hidden lg:block shrink-0 bg-[#111114] border border-zinc-800 rounded-xl overflow-hidden transition-all duration-200 ${
+          className={`hidden md:block shrink-0 bg-[#111114] border border-zinc-800 rounded-xl overflow-hidden transition-all duration-200 ${
             sidebarCollapsed ? 'w-12' : 'w-72'
           }`}
         >
@@ -790,7 +803,7 @@ export function TrackerTab({
         {/* Mobile Slide-Over Sidebar Drawer */}
         <AnimatePresence>
           {mobileSidebarOpen && (
-            <div className="fixed inset-0 z-50 lg:hidden flex">
+            <div className="fixed inset-0 z-50 md:hidden flex">
               <motion.div
                 initial={{ opacity: 0 }}
                 animate={{ opacity: 1 }}

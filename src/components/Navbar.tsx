@@ -7,7 +7,6 @@ import {
   GraduationCap,
   Layers,
   LogOut,
-  Menu,
   RotateCcw,
   Settings,
   Sparkles,
@@ -24,7 +23,6 @@ interface NavbarProps {
   activeTab: ActiveTab;
   setActiveTab: (tab: ActiveTab) => void;
   dueCount: number;
-  onOpenMobileSidebar: () => void;
   onReplayIntro: () => void;
   onOpenAcademics: () => void;
 }
@@ -33,7 +31,6 @@ export function Navbar({
   activeTab,
   setActiveTab,
   dueCount,
-  onOpenMobileSidebar,
   onReplayIntro,
   onOpenAcademics,
 }: NavbarProps) {
@@ -63,70 +60,60 @@ export function Navbar({
     setEditingProfile(false);
   };
 
-  return (
-    <header className="sticky top-0 z-40 border-b border-zinc-800 bg-[#09090b]/80 backdrop-blur-md">
-      <div className="max-w-7xl mx-auto px-3 sm:px-6 h-14 flex items-center justify-between gap-2">
-        <div className="flex items-center gap-2.5 min-w-0 shrink-0">
-          {activeTab === 'tracker' && (
-            <button
-              type="button"
-              onClick={onOpenMobileSidebar}
-              aria-label="Open topics sidebar"
-              className="lg:hidden p-2 rounded-lg border border-zinc-800 bg-[#111114] text-zinc-300 hover:text-white cursor-pointer"
-            >
-              <Menu className="h-4 w-4" />
-            </button>
+  const renderTabButtons = () =>
+    tabs.map((tab) => {
+      const Icon = tab.icon;
+      const isActive = activeTab === tab.id;
+      return (
+        <button
+          key={tab.id}
+          type="button"
+          onClick={() => setActiveTab(tab.id)}
+          className={`relative flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-medium whitespace-nowrap shrink-0 transition cursor-pointer ${
+            isActive
+              ? tab.id === 'import'
+                ? 'bg-gradient-to-r from-indigo-600/90 to-violet-600/90 text-white shadow-sm'
+                : 'bg-zinc-800 text-zinc-100 shadow-sm'
+              : tab.highlightSunday
+                ? 'text-amber-300 hover:text-amber-200 hover:bg-amber-500/10'
+                : 'text-zinc-400 hover:text-zinc-200 hover:bg-zinc-800/50'
+          }`}
+        >
+          <Icon className="h-3.5 w-3.5 shrink-0" />
+          <span>{tab.label}</span>
+          {typeof tab.badge === 'number' && tab.badge > 0 && (
+            <span className="ml-0.5 inline-flex items-center justify-center px-1.5 py-0.2 rounded-full text-[10px] font-mono font-semibold bg-rose-500/20 text-rose-300 border border-rose-500/30 animate-pulse">
+              {tab.badge}
+            </span>
           )}
-          <button
-            type="button"
-            onDoubleClick={onReplayIntro}
-            title="Double-click to replay Shelby intro"
-            className="flex items-center gap-2.5 cursor-pointer select-none"
-          >
-            <ShelbyLogo className="h-8 w-8" />
-            <div className="hidden sm:flex items-baseline whitespace-nowrap">
-              <span className="font-bold italic text-sm tracking-wide text-zinc-100">Shelby</span>
-            </div>
-          </button>
-        </div>
+          {tab.highlightSunday && !isActive && (
+            <span className="h-1.5 w-1.5 rounded-full bg-amber-400 animate-ping" />
+          )}
+        </button>
+      );
+    });
 
-        {/* Center pill tabs */}
-        <nav className="flex items-center gap-1 bg-[#111114] border border-zinc-800 p-1 rounded-xl overflow-x-auto max-w-full">
-          {tabs.map((tab) => {
-            const Icon = tab.icon;
-            const isActive = activeTab === tab.id;
-            return (
-              <button
-                key={tab.id}
-                type="button"
-                onClick={() => setActiveTab(tab.id)}
-                className={`relative flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-medium whitespace-nowrap transition cursor-pointer ${
-                  isActive
-                    ? tab.id === 'import'
-                      ? 'bg-gradient-to-r from-indigo-600/90 to-violet-600/90 text-white shadow-sm'
-                      : 'bg-zinc-800 text-zinc-100 shadow-sm'
-                    : tab.highlightSunday
-                      ? 'text-amber-300 hover:text-amber-200 hover:bg-amber-500/10'
-                      : 'text-zinc-400 hover:text-zinc-200 hover:bg-zinc-800/50'
-                }`}
-              >
-                <Icon className="h-3.5 w-3.5 shrink-0" />
-                <span>{tab.label}</span>
-                {typeof tab.badge === 'number' && tab.badge > 0 && (
-                  <span className="ml-0.5 inline-flex items-center justify-center px-1.5 py-0.2 rounded-full text-[10px] font-mono font-semibold bg-rose-500/20 text-rose-300 border border-rose-500/30 animate-pulse">
-                    {tab.badge}
-                  </span>
-                )}
-                {tab.highlightSunday && !isActive && (
-                  <span className="h-1.5 w-1.5 rounded-full bg-amber-400 animate-ping" />
-                )}
-              </button>
-            );
-          })}
+  return (
+    <header className="sticky top-0 z-40 border-b border-zinc-800 bg-[#09090b]/85 backdrop-blur-md">
+      {/* Top Row */}
+      <div className="max-w-7xl mx-auto px-3 sm:px-6 h-14 flex items-center justify-between gap-2">
+        <button
+          type="button"
+          onDoubleClick={onReplayIntro}
+          title="Double-click to replay Shelby intro"
+          className="flex items-center gap-2 cursor-pointer select-none shrink-0"
+        >
+          <ShelbyLogo className="h-8 w-8" />
+          <span className="font-bold italic text-sm tracking-wide text-zinc-100">Shelby</span>
+        </button>
+
+        {/* Desktop Center Pill Tabs */}
+        <nav className="hidden md:flex items-center gap-1 bg-[#111114] border border-zinc-800 p-1 rounded-xl overflow-x-auto scrollbar-none max-w-full">
+          {renderTabButtons()}
         </nav>
 
-        {/* Academics Mode Switcher + LeetCode Profile + Storage Mode */}
-        <div className="flex items-center gap-2 shrink-0">
+        {/* Right Controls: Academics + LeetCode ID + Logout */}
+        <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
           <button
             type="button"
             onClick={onOpenAcademics}
@@ -134,16 +121,17 @@ export function Navbar({
             className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-blue-950/60 hover:bg-blue-900/70 border border-blue-500/30 text-xs font-medium text-blue-200 hover:text-white transition cursor-pointer"
           >
             <GraduationCap className="h-3.5 w-3.5" />
-            <span className="hidden md:inline">Academics</span>
+            <span className="hidden sm:inline">Academics</span>
           </button>
+
           {editingProfile ? (
             <form onSubmit={handleSaveProfile} className="flex items-center gap-1">
               <input
                 autoFocus
                 value={draftUsername}
                 onChange={(e) => setDraftUsername(e.target.value)}
-                placeholder="leetcode handle"
-                className="w-28 sm:w-36 rounded-lg bg-zinc-950 border border-indigo-500 px-2.5 py-1 text-xs font-mono text-zinc-100 focus:outline-none"
+                placeholder="handle"
+                className="w-24 sm:w-32 rounded-lg bg-zinc-950 border border-indigo-500 px-2 py-1 text-xs font-mono text-zinc-100 focus:outline-none"
               />
               <button
                 type="submit"
@@ -167,9 +155,9 @@ export function Navbar({
                   href={`https://leetcode.com/u/${data.leetcodeUsername}/`}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-[#111114] border border-zinc-800 hover:border-zinc-700 text-xs font-mono text-zinc-200 hover:text-indigo-300 transition"
+                  className="inline-flex items-center gap-1 px-2 py-1.5 rounded-lg bg-[#111114] border border-zinc-800 hover:border-zinc-700 text-xs font-mono text-zinc-200 hover:text-indigo-300 transition"
                 >
-                  <span className="max-w-[90px] truncate">@{data.leetcodeUsername}</span>
+                  <span className="max-w-[70px] sm:max-w-[90px] truncate">@{data.leetcodeUsername}</span>
                   <ExternalLink className="h-3 w-3 text-zinc-500" />
                 </a>
               ) : null}
@@ -180,7 +168,8 @@ export function Navbar({
                   setEditingProfile(true);
                 }}
                 title="Set LeetCode username"
-                className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-zinc-800 bg-[#111114] text-xs text-zinc-400 hover:text-zinc-100 hover:border-zinc-700 transition cursor-pointer"
+                aria-label="Set LeetCode username"
+                className="inline-flex items-center gap-1.5 px-2 py-1.5 rounded-lg border border-zinc-800 bg-[#111114] text-xs text-zinc-400 hover:text-zinc-100 hover:border-zinc-700 transition cursor-pointer"
               >
                 <Settings className="h-3.5 w-3.5" />
                 {!data.leetcodeUsername && <span className="hidden xl:inline">LeetCode ID</span>}
@@ -189,23 +178,16 @@ export function Navbar({
           )}
 
           {isLocalFallback && (
-            <>
-              <span
-                title="Using LocalStorage fallback (.env keys empty)"
-                className="hidden md:inline-flex items-center px-2 py-1 rounded-lg bg-amber-500/10 border border-amber-500/25 text-[11px] font-mono text-amber-300"
-              >
-                Local
-              </span>
-              <button
-                type="button"
-                onClick={resetLocalData}
-                title="Reset local dataset"
-                className="p-1.5 rounded-lg border border-zinc-800 bg-[#111114] text-zinc-400 hover:text-zinc-100 hover:border-zinc-700 transition cursor-pointer"
-              >
-                <RotateCcw className="h-3.5 w-3.5" />
-              </button>
-            </>
+            <button
+              type="button"
+              onClick={resetLocalData}
+              title="Reset local dataset"
+              className="p-1.5 rounded-lg border border-zinc-800 bg-[#111114] text-zinc-400 hover:text-zinc-100 hover:border-zinc-700 transition cursor-pointer"
+            >
+              <RotateCcw className="h-3.5 w-3.5" />
+            </button>
           )}
+
           {!isLocalFallback && (
             <button
               type="button"
@@ -219,6 +201,11 @@ export function Navbar({
           )}
         </div>
       </div>
+
+      {/* Mobile Horizontally Scrollable Pill Tab Bar */}
+      <nav className="md:hidden border-t border-zinc-800/80 px-3 py-2 flex items-center gap-1.5 overflow-x-auto scrollbar-none bg-[#09090b]/95">
+        {renderTabButtons()}
+      </nav>
     </header>
   );
 }

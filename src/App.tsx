@@ -79,12 +79,11 @@ function AppShell() {
   return (
     <>
       {showIntro && <RacingIntro onComplete={handleIntroComplete} />}
-      <div className="min-h-screen bg-[#09090b] text-zinc-100 flex flex-col">
+      <div className="min-h-[100dvh] overflow-x-hidden bg-[#09090b] text-zinc-100 flex flex-col">
         <Navbar
           activeTab={activeTab}
           setActiveTab={setActiveTab}
           dueCount={dueCount}
-          onOpenMobileSidebar={() => setMobileSidebarOpen(true)}
           onReplayIntro={() => setShowIntro(true)}
           onOpenAcademics={() => setAppMode('academics')}
         />

@@ -182,36 +182,36 @@ export function QuestionCard({
       </div>
 
       {/* Quick revision buttons + Custom Calendar Date Picker */}
-      <div className="mt-3 pt-3 border-t border-zinc-800/70 flex flex-wrap items-center justify-between gap-2">
-        <span className="text-[11px] font-mono text-zinc-500">
+      <div className="mt-3 pt-3 border-t border-zinc-800/70 space-y-2.5 sm:space-y-0 sm:flex sm:flex-wrap sm:items-center sm:justify-between gap-2">
+        <span className="block text-[11px] font-mono text-zinc-500">
           Revisions: <span className="text-zinc-300">{question.revision_count}</span>
         </span>
-        <div className="flex flex-wrap items-center gap-1.5">
+        <div className="grid grid-cols-2 sm:flex sm:flex-wrap items-center gap-1.5">
           <button
             type="button"
             onClick={() => handleRevision('hard', 'Tomorrow (+1d)')}
-            className="px-2.5 py-1 rounded-lg text-[11px] font-medium border border-rose-500/25 bg-rose-500/10 text-rose-300 hover:bg-rose-500/20 transition cursor-pointer"
+            className="min-h-[40px] sm:min-h-0 px-2.5 py-1.5 sm:py-1 rounded-lg text-[11px] font-medium border border-rose-500/25 bg-rose-500/10 text-rose-300 hover:bg-rose-500/20 transition cursor-pointer"
           >
             Tomorrow (+1d)
           </button>
           <button
             type="button"
             onClick={() => handleRevision('medium', 'Day After (+2d)')}
-            className="px-2.5 py-1 rounded-lg text-[11px] font-medium border border-amber-500/25 bg-amber-500/10 text-amber-300 hover:bg-amber-500/20 transition cursor-pointer"
+            className="min-h-[40px] sm:min-h-0 px-2.5 py-1.5 sm:py-1 rounded-lg text-[11px] font-medium border border-amber-500/25 bg-amber-500/10 text-amber-300 hover:bg-amber-500/20 transition cursor-pointer"
           >
             Day After (+2d)
           </button>
           <button
             type="button"
             onClick={() => handleRevision('easy', 'Next Week (+7d)')}
-            className="px-2.5 py-1 rounded-lg text-[11px] font-medium border border-emerald-500/25 bg-emerald-500/10 text-emerald-300 hover:bg-emerald-500/20 transition cursor-pointer"
+            className="min-h-[40px] sm:min-h-0 px-2.5 py-1.5 sm:py-1 rounded-lg text-[11px] font-medium border border-emerald-500/25 bg-emerald-500/10 text-emerald-300 hover:bg-emerald-500/20 transition cursor-pointer"
           >
             Next Week (+7d)
           </button>
           <button
             type="button"
             onClick={() => handleRevision('mastered', 'Mastered')}
-            className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-medium border transition cursor-pointer ${
+            className={`min-h-[40px] sm:min-h-0 inline-flex items-center justify-center gap-1 px-2.5 py-1.5 sm:py-1 rounded-lg text-[11px] font-medium border transition cursor-pointer ${
               question.comfort_level === 'mastered'
                 ? 'border-emerald-500 bg-emerald-500/25 text-emerald-200'
                 : 'border-emerald-500/30 bg-emerald-600/15 text-emerald-300 hover:bg-emerald-600/30'
@@ -222,19 +222,20 @@ export function QuestionCard({
           </button>
 
           {onScheduleCustomDate && (
-            <div className="relative inline-flex items-center gap-1">
+            <div className="col-span-2 sm:col-span-1 relative inline-flex items-center gap-1.5">
               <button
                 type="button"
                 onClick={() => setPickerOpen((v) => !v)}
                 title="Pick custom revision date"
                 aria-label="Pick custom revision date"
-                className={`p-1.5 rounded-lg border transition cursor-pointer ${
+                className={`min-h-[38px] sm:min-h-0 inline-flex items-center justify-center gap-1.5 px-2.5 py-1.5 rounded-lg border transition cursor-pointer ${
                   pickerOpen
                     ? 'border-indigo-500 bg-indigo-500/15 text-indigo-300'
                     : 'border-zinc-800 bg-zinc-900/60 text-zinc-400 hover:text-zinc-200 hover:border-zinc-700'
                 }`}
               >
                 <Calendar className="h-3.5 w-3.5" />
+                <span className="sm:hidden text-[11px]">Custom Date</span>
               </button>
               {pickerOpen && (
                 <input

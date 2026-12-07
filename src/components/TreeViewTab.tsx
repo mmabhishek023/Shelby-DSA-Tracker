@@ -124,7 +124,7 @@ export function TreeViewTab({ onSelectNodeInTracker }: TreeViewTabProps) {
 
       {/* Interactive Mind-Map Canvas */}
       <div
-        className="rounded-2xl border border-zinc-800 bg-[#09090b] overflow-auto min-h-[62vh] p-6 relative"
+        className="w-full max-w-full rounded-2xl border border-zinc-800 bg-[#09090b] overflow-x-auto overflow-y-auto min-h-[62vh] p-4 sm:p-6 relative"
         style={{
           backgroundImage: 'radial-gradient(rgba(113,113,122,0.22) 1px, transparent 1px)',
           backgroundSize: '20px 20px',

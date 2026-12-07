@@ -145,17 +145,17 @@ export function SheetTab() {
 
       {/* Combined Chained Filters */}
       <div className="bg-[#111114] border border-zinc-800 rounded-xl p-3.5 space-y-3">
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5">
-          <div className="relative">
-            <Search className="h-3.5 w-3.5 text-zinc-500 absolute left-3 top-1/2 -translate-y-1/2" />
-            <input
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="Search #, title, or path..."
-              className="w-full rounded-lg bg-zinc-950 border border-zinc-800 pl-8 pr-3 py-1.5 text-xs text-zinc-100 placeholder:text-zinc-600 focus:outline-none focus:border-indigo-500"
-            />
-          </div>
+        <div className="relative">
+          <Search className="h-3.5 w-3.5 text-zinc-500 absolute left-3 top-1/2 -translate-y-1/2" />
+          <input
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+            placeholder="Search #, title, or path..."
+            className="w-full rounded-lg bg-zinc-950 border border-zinc-800 pl-8 pr-3 py-2 text-xs text-zinc-100 placeholder:text-zinc-600 focus:outline-none focus:border-indigo-500"
+          />
+        </div>
 
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
           <select
             value={topicFilter}
             onChange={(e) => {
@@ -164,7 +164,7 @@ export function SheetTab() {
               setSubPatternFilter('ALL');
             }}
             aria-label="Filter by Topic"
-            className="rounded-lg bg-zinc-950 border border-zinc-800 px-3 py-1.5 text-xs text-zinc-200 focus:outline-none focus:border-indigo-500"
+            className="rounded-lg bg-zinc-950 border border-zinc-800 px-3 py-2 text-xs text-zinc-200 focus:outline-none focus:border-indigo-500"
           >
             <option value="ALL">All Topics</option>
             {data.topics.map((t) => (
@@ -181,7 +181,7 @@ export function SheetTab() {
               setSubPatternFilter('ALL');
             }}
             aria-label="Filter by Pattern"
-            className="rounded-lg bg-zinc-950 border border-zinc-800 px-3 py-1.5 text-xs text-zinc-200 focus:outline-none focus:border-indigo-500"
+            className="rounded-lg bg-zinc-950 border border-zinc-800 px-3 py-2 text-xs text-zinc-200 focus:outline-none focus:border-indigo-500"
           >
             <option value="ALL">All Patterns</option>
             {filterPatternOptions.map((p) => (
@@ -195,7 +195,7 @@ export function SheetTab() {
             value={subPatternFilter}
             onChange={(e) => setSubPatternFilter(e.target.value)}
             aria-label="Filter by Sub-Pattern"
-            className="rounded-lg bg-zinc-950 border border-zinc-800 px-3 py-1.5 text-xs text-zinc-200 focus:outline-none focus:border-indigo-500"
+            className="rounded-lg bg-zinc-950 border border-zinc-800 px-3 py-2 text-xs text-zinc-200 focus:outline-none focus:border-indigo-500"
           >
             <option value="ALL">All Sub-Patterns</option>
             {filterSubPatternOptions.map((sp) => (
@@ -264,8 +264,152 @@ export function SheetTab() {
         </span>
       </div>
 
-      {/* Target Checklist Table */}
-      <div className="bg-[#111114] border border-zinc-800 rounded-2xl overflow-hidden">
+      {/* Mobile Card List (< md) */}
+      <div className="md:hidden space-y-3">
+        {filteredRows.length === 0 ? (
+          <div className="bg-[#111114] border border-zinc-800 rounded-2xl py-10 text-center text-xs text-zinc-500">
+            No matching questions found.
+          </div>
+        ) : (
+          filteredRows.map(({ q, path }) => {
+            const isMastered = q.comfort_level === 'mastered';
+            const hasNotes = q.notes.trim().length > 0;
+            const isNotesOpen = expandedNotesId === q.id;
+            return (
+              <div
+                key={q.id}
+                className={`rounded-xl border p-3.5 space-y-3 transition ${
+                  isMastered
+                    ? 'bg-emerald-500/12 border-emerald-500/45'
+                    : 'bg-[#09090b] border-zinc-800'
+                }`}
+              >
+                <div className="flex items-start justify-between gap-2">
+                  <div className="min-w-0 flex-1 space-y-1">
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <span className="font-mono text-[11px] text-zinc-400">
+                        #{String(q.leetcode_no).padStart(4, '0')}
+                      </span>
+                      <span
+                        className={`text-[10px] font-medium px-2 py-0.5 rounded-md border ${DIFFICULTY_STYLES[q.difficulty]}`}
+                      >
+                        {q.difficulty}
+                      </span>
+                      <span className="font-mono text-[11px] text-zinc-400">
+                        {isMastered ? (
+                          <span className="text-emerald-400">Mastered</span>
+                        ) : (
+                          formatShortDate(q.next_revision_date)
+                        )}
+                      </span>
+                    </div>
+                    <a
+                      href={q.leetcode_url}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className={`text-sm font-medium inline-flex items-center gap-1.5 ${
+                        isMastered ? 'text-emerald-200' : 'text-zinc-100'
+                      }`}
+                    >
+                      <span>{q.title}</span>
+                      <ExternalLink className="h-3.5 w-3.5 shrink-0 opacity-60" />
+                    </a>
+                    <p className="text-[11px] text-zinc-400 truncate">
+                      {path.label || 'Unassigned'}
+                    </p>
+                  </div>
+                </div>
+
+                <div className="flex items-center justify-between gap-2 pt-2 border-t border-zinc-800/70">
+                  <button
+                    type="button"
+                    onClick={() => handleToggle(q.id, isMastered)}
+                    className={`min-h-[38px] inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium border transition cursor-pointer ${
+                      isMastered
+                        ? 'bg-emerald-500/20 border-emerald-500/50 text-emerald-300'
+                        : 'bg-zinc-900 border-zinc-700 text-zinc-300'
+                    }`}
+                  >
+                    {isMastered ? (
+                      <>
+                        <CheckCircle2 className="h-3.5 w-3.5 text-emerald-400" />
+                        <span>Mastered</span>
+                      </>
+                    ) : (
+                      <>
+                        <Check className="h-3.5 w-3.5 opacity-40" />
+                        <span>Pending</span>
+                      </>
+                    )}
+                  </button>
+
+                  <div className="flex items-center gap-1.5">
+                    <button
+                      type="button"
+                      onClick={() => setExpandedNotesId(isNotesOpen ? null : q.id)}
+                      aria-label="Toggle notes"
+                      className={`relative min-h-[38px] px-2.5 rounded-lg border inline-flex items-center justify-center cursor-pointer ${
+                        hasNotes
+                          ? 'border-amber-500/35 bg-amber-500/10 text-amber-300'
+                          : 'border-zinc-800 bg-zinc-900/60 text-zinc-400'
+                      }`}
+                    >
+                      <StickyNote className="h-3.5 w-3.5" />
+                      {hasNotes && (
+                        <span className="absolute -top-0.5 -right-0.5 h-2 w-2 rounded-full bg-amber-400 ring-2 ring-[#09090b]" />
+                      )}
+                    </button>
+
+                    {confirmDeleteId === q.id ? (
+                      <div className="inline-flex items-center gap-1">
+                        <button
+                          type="button"
+                          onClick={async () => {
+                            await deleteQuestion(q.id);
+                            setConfirmDeleteId(null);
+                            toast.success('Question deleted');
+                          }}
+                          className="min-h-[38px] px-2.5 rounded-lg bg-rose-600 text-xs font-medium text-white cursor-pointer"
+                        >
+                          Confirm?
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setConfirmDeleteId(null)}
+                          className="min-h-[38px] px-2 rounded-lg border border-zinc-800 text-xs text-zinc-400 cursor-pointer"
+                        >
+                          Cancel
+                        </button>
+                      </div>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={() => setConfirmDeleteId(q.id)}
+                        aria-label="Delete question"
+                        className="min-h-[38px] px-2.5 rounded-lg border border-zinc-800 bg-zinc-900/60 text-zinc-400 hover:text-rose-400 cursor-pointer"
+                      >
+                        <Trash2 className="h-3.5 w-3.5" />
+                      </button>
+                    )}
+                  </div>
+                </div>
+
+                {isNotesOpen && (
+                  <div className="pt-2 border-t border-zinc-800/70">
+                    <NotesEditor
+                      initialNotes={q.notes}
+                      onSave={(notes) => updateQuestionNotes(q.id, notes)}
+                    />
+                  </div>
+                )}
+              </div>
+            );
+          })
+        )}
+      </div>
+
+      {/* Desktop Target Checklist Table (md+) */}
+      <div className="hidden md:block bg-[#111114] border border-zinc-800 rounded-2xl overflow-hidden">
         <div className="overflow-x-auto">
           <table className="w-full text-left border-collapse">
             <thead>

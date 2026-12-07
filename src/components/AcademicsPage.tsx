@@ -13,7 +13,6 @@ import {
   Image as ImageIcon,
   Loader2,
   Maximize2,
-  Menu,
   Minimize2,
   Plus,
   Search,
@@ -47,7 +46,6 @@ export function AcademicsPage({ onBackToDsa }: AcademicsPageProps) {
   const [subjects, setSubjects] = useState<AcademicSubject[]>([]);
   const [resources, setResources] = useState<AcademicResource[]>([]);
   const [selectedSubjectId, setSelectedSubjectId] = useState<string | null>(null);
-  const [mobileDrawerOpen, setMobileDrawerOpen] = useState(false);
 
   // Signed URL cache for thumbnails & viewers
   const [signedUrls, setSignedUrls] = useState<Record<string, string>>({});
@@ -419,7 +417,6 @@ export function AcademicsPage({ onBackToDsa }: AcademicsPageProps) {
                   type="button"
                   onClick={() => {
                     setSelectedSubjectId(sub.id);
-                    setMobileDrawerOpen(false);
                   }}
                   className="flex-1 min-w-0 text-left cursor-pointer"
                 >
@@ -501,31 +498,21 @@ export function AcademicsPage({ onBackToDsa }: AcademicsPageProps) {
   );
 
   return (
-    <div className="min-h-screen bg-[#f8fafc] text-slate-900 flex flex-col">
+    <div className="min-h-[100dvh] overflow-x-hidden bg-[#f8fafc] text-slate-900 flex flex-col">
       {/* Crisp Navy Blue Top Navbar */}
       <header className="sticky top-0 z-40 bg-[#0f172a] text-white border-b border-slate-800 shadow-sm">
-        <div className="max-w-7xl mx-auto px-3 sm:px-6 h-14 flex items-center justify-between gap-3">
-          <div className="flex items-center gap-2.5">
-            <button
-              type="button"
-              onClick={() => setMobileDrawerOpen(true)}
-              aria-label="Open subjects sidebar"
-              className="lg:hidden p-2 rounded-lg bg-slate-800 text-slate-200 hover:text-white cursor-pointer"
-            >
-              <Menu className="h-4 w-4" />
-            </button>
-            <div className="h-8 w-8 rounded-lg bg-[#1d4ed8] flex items-center justify-center shadow-sm">
+        <div className="max-w-7xl mx-auto px-3 sm:px-6 h-14 flex items-center justify-between gap-2">
+          <div className="flex items-center gap-2">
+            <div className="h-8 w-8 rounded-lg bg-[#1d4ed8] flex items-center justify-center shadow-sm shrink-0">
               <GraduationCap className="h-4 w-4 text-white" />
             </div>
-            <div className="flex items-baseline">
-              <span className="font-bold text-sm tracking-tight">Shelby</span>
-            </div>
+            <span className="font-bold text-sm tracking-tight">Shelby</span>
           </div>
 
           <button
             type="button"
             onClick={onBackToDsa}
-            className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-white/10 hover:bg-white/20 border border-white/15 text-xs font-medium text-white transition cursor-pointer"
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white/10 hover:bg-white/20 border border-white/15 text-xs font-medium text-white transition cursor-pointer shrink-0"
           >
             <ArrowLeft className="h-3.5 w-3.5" />
             <span>Back to DSA</span>
@@ -539,34 +526,80 @@ export function AcademicsPage({ onBackToDsa }: AcademicsPageProps) {
           <p className="text-xs font-mono">Loading Academics Hub...</p>
         </div>
       ) : (
-        <div className="max-w-7xl w-full mx-auto px-3 sm:px-6 py-5 flex gap-5 items-start flex-1">
-          {/* Desktop Sidebar */}
-          <aside className="hidden lg:block w-72 shrink-0 bg-white border border-slate-200 rounded-2xl overflow-hidden shadow-xs h-[calc(100vh-7.5rem)] min-h-[480px]">
-            {renderSidebar()}
-          </aside>
-
-          {/* Mobile Drawer */}
-          {mobileDrawerOpen && (
-            <div className="fixed inset-0 z-50 lg:hidden flex">
-              <div
-                onClick={() => setMobileDrawerOpen(false)}
-                className="fixed inset-0 bg-slate-950/50 backdrop-blur-xs"
-              />
-              <div className="relative z-10 w-80 max-w-[85vw] bg-white h-full border-r border-slate-200 flex flex-col">
-                <div className="p-3 border-b border-slate-200 flex items-center justify-between">
-                  <span className="text-sm font-bold text-[#0f172a]">Subjects</span>
+        <div className="max-w-7xl w-full mx-auto px-3 sm:px-6 py-4 sm:py-5 flex flex-col md:flex-row gap-4 md:gap-5 items-stretch md:items-start flex-1">
+          {/* Mobile Horizontal Scrollable Subjects Pill Bar (< md) */}
+          <div className="md:hidden space-y-2">
+            <div className="flex items-center gap-2 overflow-x-auto scrollbar-none pb-0.5">
+              <button
+                type="button"
+                onClick={() => setAddingSubject((v) => !v)}
+                className="inline-flex items-center gap-1 px-3 py-1.5 rounded-full bg-[#0f172a] text-white text-xs font-medium shrink-0 cursor-pointer"
+              >
+                <Plus className="h-3.5 w-3.5" />
+                Subject
+              </button>
+              {subjects.map((sub) => {
+                const count = resources.filter((r) => r.subject_id === sub.id).length;
+                const isSelected = selectedSubjectId === sub.id;
+                return (
                   <button
+                    key={sub.id}
                     type="button"
-                    onClick={() => setMobileDrawerOpen(false)}
-                    className="p-1.5 rounded-lg text-slate-500 hover:text-slate-800 cursor-pointer"
+                    onClick={() => setSelectedSubjectId(sub.id)}
+                    className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-medium border shrink-0 transition cursor-pointer ${
+                      isSelected
+                        ? 'bg-[#1e3a8a] border-[#1e3a8a] text-white shadow-xs'
+                        : 'bg-white border-slate-200 text-slate-700'
+                    }`}
                   >
-                    <X className="h-4 w-4" />
+                    <span>{sub.name}</span>
+                    <span
+                      className={`text-[10px] font-mono px-1.5 py-0.2 rounded-full ${
+                        isSelected ? 'bg-white/20 text-white' : 'bg-slate-100 text-slate-500'
+                      }`}
+                    >
+                      {count}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+
+            {addingSubject && (
+              <form
+                onSubmit={handleCreateSubject}
+                className="p-3 rounded-xl bg-white border border-slate-200 shadow-xs space-y-2"
+              >
+                <input
+                  autoFocus
+                  required
+                  value={newSubName}
+                  onChange={(e) => setNewSubName(e.target.value)}
+                  placeholder="Subject Name (e.g. DBMS, OS)"
+                  className="w-full rounded-lg bg-slate-50 border border-slate-300 px-2.5 py-1.5 text-xs text-slate-900"
+                />
+                <div className="flex gap-2">
+                  <input
+                    value={newSubCode}
+                    onChange={(e) => setNewSubCode(e.target.value)}
+                    placeholder="Sem / Code (optional)"
+                    className="flex-1 rounded-lg bg-slate-50 border border-slate-300 px-2.5 py-1.5 text-xs text-slate-900"
+                  />
+                  <button
+                    type="submit"
+                    className="px-3 py-1.5 rounded-lg bg-[#1e3a8a] text-xs font-medium text-white cursor-pointer"
+                  >
+                    Save
                   </button>
                 </div>
-                <div className="flex-1 overflow-hidden">{renderSidebar()}</div>
-              </div>
-            </div>
-          )}
+              </form>
+            )}
+          </div>
+
+          {/* Desktop Sidebar (md+) */}
+          <aside className="hidden md:block w-68 lg:w-72 shrink-0 bg-white border border-slate-200 rounded-2xl overflow-hidden shadow-xs h-[calc(100vh-7.5rem)] min-h-[480px]">
+            {renderSidebar()}
+          </aside>
 
           {/* Main Subject Workspace */}
           <main className="flex-1 min-w-0 space-y-4">
@@ -951,12 +984,14 @@ export function AcademicsPage({ onBackToDsa }: AcademicsPageProps) {
         </div>
       )}
 
-      {/* Built-In In-Site PDF Reader Modal */}
+      {/* Built-In In-Site PDF Reader Modal (Full-screen on mobile) */}
       {pdfViewer && (
-        <div className="fixed inset-0 z-50 bg-slate-950/75 backdrop-blur-xs flex items-center justify-center p-2 sm:p-5">
+        <div className="fixed inset-0 z-50 bg-slate-950/75 backdrop-blur-xs flex items-center justify-center p-0 sm:p-5">
           <div
-            className={`bg-white border border-slate-200 rounded-2xl shadow-2xl flex flex-col overflow-hidden transition-all ${
-              pdfViewer.fullscreen ? 'w-full h-full' : 'w-full max-w-5xl h-[88vh]'
+            className={`bg-white border-0 sm:border border-slate-200 shadow-2xl flex flex-col overflow-hidden transition-all ${
+              pdfViewer.fullscreen
+                ? 'w-full h-full rounded-none'
+                : 'w-full h-full sm:h-[88vh] sm:max-w-5xl rounded-none sm:rounded-2xl'
             }`}
           >
             <div className="px-4 py-3 bg-[#0f172a] text-white flex flex-wrap items-center justify-between gap-2">
