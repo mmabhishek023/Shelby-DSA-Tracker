@@ -4,13 +4,15 @@ import type {
   AcademicResource,
   AcademicResourceType,
   AcademicSubject,
+  AcademicUnit,
 } from '../types/academics';
 
 const BUCKET = 'academic-files';
-const LOCAL_KEY = 'shelby_academics_local_v1';
+const LOCAL_KEY = 'shelby_academics_local_v2';
 
 interface LocalAcademicsStore {
   subjects: AcademicSubject[];
+  units: AcademicUnit[];
   resources: AcademicResource[];
   localUrls: Record<string, string>;
 }
@@ -22,6 +24,7 @@ function readLocalStore(): LocalAcademicsStore {
       const parsed = JSON.parse(raw) as LocalAcademicsStore;
       return {
         subjects: parsed.subjects ?? [],
+        units: parsed.units ?? [],
         resources: parsed.resources ?? [],
         localUrls: parsed.localUrls ?? {},
       };
@@ -29,7 +32,7 @@ function readLocalStore(): LocalAcademicsStore {
   } catch {
     // ignore corrupted local storage
   }
-  return { subjects: [], resources: [], localUrls: {} };
+  return { subjects: [], units: [], resources: [], localUrls: {} };
 }
 
 function writeLocalStore(store: LocalAcademicsStore) {
@@ -42,27 +45,34 @@ function useLocalFallback(): boolean {
 
 export async function fetchAcademicsData(): Promise<{
   subjects: AcademicSubject[];
+  units: AcademicUnit[];
   resources: AcademicResource[];
 }> {
   if (useLocalFallback() || !supabase) {
     const store = readLocalStore();
-    return { subjects: store.subjects, resources: store.resources };
+    return { subjects: store.subjects, units: store.units, resources: store.resources };
   }
 
-  const [subRes, resRes] = await Promise.all([
+  const [subRes, unitRes, resRes] = await Promise.all([
     supabase.from('academic_subjects').select('*').order('created_at', { ascending: true }),
+    supabase.from('academic_units').select('*').order('created_at', { ascending: true }),
     supabase.from('academic_resources').select('*').order('created_at', { ascending: false }),
   ]);
 
   if (subRes.error) throw new Error(subRes.error.message);
   if (resRes.error) throw new Error(resRes.error.message);
 
+  // Gracefully handle academic_units if table hasn't been created yet
+  const units = unitRes.error ? [] : ((unitRes.data ?? []) as AcademicUnit[]);
+
   return {
     subjects: (subRes.data ?? []) as AcademicSubject[],
+    units,
     resources: (resRes.data ?? []) as AcademicResource[],
   };
 }
 
+// --- Subjects ---
 export async function createSubject(
   name: string,
   codeOrSemester: string,
@@ -115,12 +125,12 @@ export async function deleteSubject(id: string): Promise<void> {
     writeLocalStore({
       ...store,
       subjects: store.subjects.filter((s) => s.id !== id),
+      units: store.units.filter((u) => u.subject_id !== id),
       resources: store.resources.filter((r) => r.subject_id !== id),
     });
     return;
   }
 
-  // Remove any stored files for this subject first
   const { data: subjectResources } = await supabase
     .from('academic_resources')
     .select('file_path')
@@ -138,8 +148,81 @@ export async function deleteSubject(id: string): Promise<void> {
   if (error) throw new Error(error.message);
 }
 
+// --- Units ---
+export async function getUnits(subjectId: string): Promise<AcademicUnit[]> {
+  if (useLocalFallback() || !supabase) {
+    return readLocalStore().units.filter((u) => u.subject_id === subjectId);
+  }
+  const { data, error } = await supabase
+    .from('academic_units')
+    .select('*')
+    .eq('subject_id', subjectId)
+    .order('created_at', { ascending: true });
+  if (error) throw new Error(error.message);
+  return (data ?? []) as AcademicUnit[];
+}
+
+export async function createUnit(subjectId: string, name: string): Promise<AcademicUnit> {
+  const trimmed = name.trim();
+  if (!trimmed) throw new Error('Unit name is required');
+
+  if (useLocalFallback() || !supabase) {
+    const store = readLocalStore();
+    const unit: AcademicUnit = {
+      id: crypto.randomUUID(),
+      subject_id: subjectId,
+      name: trimmed,
+      created_at: new Date().toISOString(),
+    };
+    writeLocalStore({ ...store, units: [...store.units, unit] });
+    return unit;
+  }
+
+  const { data, error } = await supabase
+    .from('academic_units')
+    .insert({ subject_id: subjectId, name: trimmed })
+    .select()
+    .single();
+  if (error) throw new Error(error.message);
+  return data as AcademicUnit;
+}
+
+export async function renameUnit(id: string, name: string): Promise<void> {
+  const trimmed = name.trim();
+  if (!trimmed) return;
+
+  if (useLocalFallback() || !supabase) {
+    const store = readLocalStore();
+    writeLocalStore({
+      ...store,
+      units: store.units.map((u) => (u.id === id ? { ...u, name: trimmed } : u)),
+    });
+    return;
+  }
+
+  const { error } = await supabase.from('academic_units').update({ name: trimmed }).eq('id', id);
+  if (error) throw new Error(error.message);
+}
+
+export async function deleteUnit(id: string): Promise<void> {
+  if (useLocalFallback() || !supabase) {
+    const store = readLocalStore();
+    writeLocalStore({
+      ...store,
+      units: store.units.filter((u) => u.id !== id),
+      resources: store.resources.map((r) => (r.unit_id === id ? { ...r, unit_id: null } : r)),
+    });
+    return;
+  }
+
+  const { error } = await supabase.from('academic_units').delete().eq('id', id);
+  if (error) throw new Error(error.message);
+}
+
+// --- Resources (Notes, PDFs, Photos) ---
 export async function createQuickNoteResource(input: {
   subjectId: string;
+  unitId?: string | null;
   category: AcademicCategory;
   title: string;
   content: string;
@@ -147,12 +230,14 @@ export async function createQuickNoteResource(input: {
 }): Promise<AcademicResource> {
   const trimmedTitle = input.title.trim();
   if (!trimmedTitle) throw new Error('Title is required');
+  const unitId = input.unitId ?? null;
 
   if (useLocalFallback() || !supabase) {
     const store = readLocalStore();
     const resource: AcademicResource = {
       id: crypto.randomUUID(),
       subject_id: input.subjectId,
+      unit_id: unitId,
       category: input.category,
       resource_type: 'note',
       title: trimmedTitle,
@@ -171,6 +256,7 @@ export async function createQuickNoteResource(input: {
     .from('academic_resources')
     .insert({
       subject_id: input.subjectId,
+      unit_id: unitId,
       category: input.category,
       resource_type: 'note',
       title: trimmedTitle,
@@ -183,8 +269,11 @@ export async function createQuickNoteResource(input: {
   return data as AcademicResource;
 }
 
+export const createNote = createQuickNoteResource;
+
 export async function uploadAcademicFiles(input: {
   subjectId: string;
+  unitId?: string | null;
   category: AcademicCategory;
   title: string;
   year?: string | null;
@@ -192,6 +281,7 @@ export async function uploadAcademicFiles(input: {
   onProgress?: (completed: number, total: number) => void;
 }): Promise<AcademicResource[]> {
   const created: AcademicResource[] = [];
+  const unitId = input.unitId ?? null;
 
   for (let i = 0; i < input.files.length; i++) {
     const file = input.files[i];
@@ -213,6 +303,7 @@ export async function uploadAcademicFiles(input: {
       const resource: AcademicResource = {
         id: crypto.randomUUID(),
         subject_id: input.subjectId,
+        unit_id: unitId,
         category: input.category,
         resource_type: resourceType,
         title: finalTitle,
@@ -238,6 +329,7 @@ export async function uploadAcademicFiles(input: {
         .from('academic_resources')
         .insert({
           subject_id: input.subjectId,
+          unit_id: unitId,
           category: input.category,
           resource_type: resourceType,
           title: finalTitle,
@@ -261,6 +353,28 @@ export async function uploadAcademicFiles(input: {
   }
 
   return created;
+}
+
+export const uploadResource = uploadAcademicFiles;
+
+export async function assignResourceUnit(
+  resourceId: string,
+  unitId: string | null,
+): Promise<void> {
+  if (useLocalFallback() || !supabase) {
+    const store = readLocalStore();
+    writeLocalStore({
+      ...store,
+      resources: store.resources.map((r) => (r.id === resourceId ? { ...r, unit_id: unitId } : r)),
+    });
+    return;
+  }
+
+  const { error } = await supabase
+    .from('academic_resources')
+    .update({ unit_id: unitId })
+    .eq('id', resourceId);
+  if (error) throw new Error(error.message);
 }
 
 export async function updateResourceNote(

@@ -8,9 +8,17 @@ export interface AcademicSubject {
   created_at: string;
 }
 
+export interface AcademicUnit {
+  id: string;
+  subject_id: string;
+  name: string;
+  created_at: string;
+}
+
 export interface AcademicResource {
   id: string;
   subject_id: string;
+  unit_id: string | null;
   category: AcademicCategory;
   resource_type: AcademicResourceType;
   title: string;

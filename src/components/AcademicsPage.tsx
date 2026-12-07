@@ -3,14 +3,17 @@ import {
   ArrowLeft,
   BookOpen,
   Check,
+  ChevronDown,
   ChevronLeft,
   ChevronRight,
   Download,
   Edit2,
   ExternalLink,
   FileText,
+  FolderPlus,
   GraduationCap,
   Image as ImageIcon,
+  Layers,
   Loader2,
   Maximize2,
   Minimize2,
@@ -25,17 +28,26 @@ import {
 } from 'lucide-react';
 import { toast } from 'sonner';
 import {
+  assignResourceUnit,
   createQuickNoteResource,
   createSubject,
+  createUnit,
   deleteAcademicResource,
   deleteSubject,
+  deleteUnit,
   fetchAcademicsData,
   getSignedResourceUrl,
   renameSubject,
+  renameUnit,
   updateResourceNote,
   uploadAcademicFiles,
 } from '../services/academicsService';
-import type { AcademicCategory, AcademicResource, AcademicSubject } from '../types/academics';
+import type {
+  AcademicCategory,
+  AcademicResource,
+  AcademicSubject,
+  AcademicUnit,
+} from '../types/academics';
 
 interface AcademicsPageProps {
   onBackToDsa: () => void;
@@ -44,6 +56,7 @@ interface AcademicsPageProps {
 export function AcademicsPage({ onBackToDsa }: AcademicsPageProps) {
   const [loading, setLoading] = useState(true);
   const [subjects, setSubjects] = useState<AcademicSubject[]>([]);
+  const [units, setUnits] = useState<AcademicUnit[]>([]);
   const [resources, setResources] = useState<AcademicResource[]>([]);
   const [selectedSubjectId, setSelectedSubjectId] = useState<string | null>(null);
 
@@ -57,6 +70,14 @@ export function AcademicsPage({ onBackToDsa }: AcademicsPageProps) {
   const [editingSubject, setEditingSubject] = useState<{ id: string; name: string } | null>(null);
   const [confirmDeleteSubId, setConfirmDeleteSubId] = useState<string | null>(null);
 
+  // Unit CRUD & Collapse UI
+  const [addingUnit, setAddingUnit] = useState(false);
+  const [newUnitName, setNewUnitName] = useState('');
+  const [collapsedUnits, setCollapsedUnits] = useState<Record<string, boolean>>({});
+  const [editingUnit, setEditingUnit] = useState<{ id: string; name: string } | null>(null);
+  const [confirmDeleteUnitId, setConfirmDeleteUnitId] = useState<string | null>(null);
+  const [addMenuUnitId, setAddMenuUnitId] = useState<string | null>(null);
+
   // Workspace Filters
   const [searchQuery, setSearchQuery] = useState('');
   const [categoryFilter, setCategoryFilter] = useState<'all' | AcademicCategory>('all');
@@ -64,6 +85,7 @@ export function AcademicsPage({ onBackToDsa }: AcademicsPageProps) {
 
   // Upload / Quick Note Modal
   const [modalMode, setModalMode] = useState<'upload' | 'note' | null>(null);
+  const [formUnitId, setFormUnitId] = useState<string>('');
   const [formCategory, setFormCategory] = useState<AcademicCategory>('notes');
   const [formTitle, setFormTitle] = useState('');
   const [formYear, setFormYear] = useState('');
@@ -97,8 +119,9 @@ export function AcademicsPage({ onBackToDsa }: AcademicsPageProps) {
   const loadAll = useCallback(async () => {
     setLoading(true);
     try {
-      const { subjects: subs, resources: res } = await fetchAcademicsData();
+      const { subjects: subs, units: fetchedUnits, resources: res } = await fetchAcademicsData();
       setSubjects(subs);
+      setUnits(fetchedUnits);
       setResources(res);
       if (subs.length > 0) {
         setSelectedSubjectId((prev) => (prev && subs.some((s) => s.id === prev) ? prev : subs[0].id));
@@ -114,7 +137,6 @@ export function AcademicsPage({ onBackToDsa }: AcademicsPageProps) {
     loadAll();
   }, [loadAll]);
 
-  // Fetch signed URLs for visible image thumbnails & active files
   const ensureSignedUrl = useCallback(
     async (filePath: string): Promise<string> => {
       if (signedUrls[filePath]) return signedUrls[filePath];
@@ -132,6 +154,11 @@ export function AcademicsPage({ onBackToDsa }: AcademicsPageProps) {
     [selectedSubjectId, subjects],
   );
 
+  const subjectUnits = useMemo(
+    () => (selectedSubjectId ? units.filter((u) => u.subject_id === selectedSubjectId) : []),
+    [selectedSubjectId, units],
+  );
+
   const subjectResources = useMemo(() => {
     if (!selectedSubjectId) return [];
     const q = searchQuery.trim().toLowerCase();
@@ -144,6 +171,14 @@ export function AcademicsPage({ onBackToDsa }: AcademicsPageProps) {
       return true;
     });
   }, [categoryFilter, resources, searchQuery, selectedSubjectId]);
+
+  const unassignedResources = useMemo(
+    () =>
+      subjectResources.filter(
+        (r) => !r.unit_id || !subjectUnits.some((u) => u.id === r.unit_id),
+      ),
+    [subjectResources, subjectUnits],
+  );
 
   // Preload signed URLs for photo thumbnails in the active subject
   useEffect(() => {
@@ -208,6 +243,7 @@ export function AcademicsPage({ onBackToDsa }: AcademicsPageProps) {
       await deleteSubject(id);
       const nextSubs = subjects.filter((s) => s.id !== id);
       setSubjects(nextSubs);
+      setUnits((prev) => prev.filter((u) => u.subject_id !== id));
       setResources((prev) => prev.filter((r) => r.subject_id !== id));
       setConfirmDeleteSubId(null);
       if (selectedSubjectId === id) {
@@ -219,14 +255,74 @@ export function AcademicsPage({ onBackToDsa }: AcademicsPageProps) {
     }
   };
 
-  const openModal = (mode: 'upload' | 'note') => {
+  const handleCreateUnit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!selectedSubjectId || !newUnitName.trim()) return;
+    try {
+      const created = await createUnit(selectedSubjectId, newUnitName);
+      setUnits((prev) => [...prev, created]);
+      setNewUnitName('');
+      setAddingUnit(false);
+      toast.success(`Added "${created.name}"`);
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : 'Failed to create unit');
+    }
+  };
+
+  const handleRenameUnit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!editingUnit || !editingUnit.name.trim()) return;
+    try {
+      await renameUnit(editingUnit.id, editingUnit.name);
+      setUnits((prev) =>
+        prev.map((u) => (u.id === editingUnit.id ? { ...u, name: editingUnit.name.trim() } : u)),
+      );
+      setEditingUnit(null);
+      toast.success('Unit renamed');
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : 'Rename failed');
+    }
+  };
+
+  const handleDeleteUnit = async (unitId: string) => {
+    try {
+      await deleteUnit(unitId);
+      setUnits((prev) => prev.filter((u) => u.id !== unitId));
+      setResources((prev) =>
+        prev.map((r) => (r.unit_id === unitId ? { ...r, unit_id: null } : r)),
+      );
+      setConfirmDeleteUnitId(null);
+      toast.success('Unit deleted (resources moved to Unassigned)');
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : 'Delete unit failed');
+    }
+  };
+
+  const handleMoveToUnit = async (resourceId: string, unitId: string | null) => {
+    try {
+      await assignResourceUnit(resourceId, unitId);
+      setResources((prev) =>
+        prev.map((r) => (r.id === resourceId ? { ...r, unit_id: unitId } : r)),
+      );
+      toast.success(unitId ? 'Moved to Unit' : 'Moved to Unassigned');
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : 'Move failed');
+    }
+  };
+
+  const openModal = (
+    mode: 'upload' | 'note',
+    options?: { unitId?: string | null; category?: AcademicCategory },
+  ) => {
     setModalMode(mode);
-    setFormCategory(categoryFilter === 'pyq' ? 'pyq' : 'notes');
+    setFormUnitId(options?.unitId ?? '');
+    setFormCategory(options?.category ?? (categoryFilter === 'pyq' ? 'pyq' : 'notes'));
     setFormTitle('');
     setFormYear('');
     setFormNoteText('');
     setSelectedFiles([]);
     setUploadProgress(null);
+    setAddMenuUnitId(null);
   };
 
   const handleSubmitModal = async (e: React.FormEvent) => {
@@ -234,10 +330,12 @@ export function AcademicsPage({ onBackToDsa }: AcademicsPageProps) {
     if (!selectedSubjectId) return;
 
     setSubmitting(true);
+    const targetUnitId = formUnitId || null;
     try {
       if (modalMode === 'note') {
         const created = await createQuickNoteResource({
           subjectId: selectedSubjectId,
+          unitId: targetUnitId,
           category: formCategory,
           title: formTitle,
           content: formNoteText,
@@ -254,6 +352,7 @@ export function AcademicsPage({ onBackToDsa }: AcademicsPageProps) {
         setUploadProgress({ done: 0, total: selectedFiles.length });
         const uploaded = await uploadAcademicFiles({
           subjectId: selectedSubjectId,
+          unitId: targetUnitId,
           category: formCategory,
           title: formTitle,
           year: formCategory === 'pyq' ? formYear : null,
@@ -300,7 +399,6 @@ export function AcademicsPage({ onBackToDsa }: AcademicsPageProps) {
           0,
           subjectPhotos.findIndex((p) => p.id === res.id),
         );
-        // Ensure signed URLs for all subject photos so Next/Prev works seamlessly
         subjectPhotos.forEach((p) => {
           if (p.file_path && !signedUrls[p.file_path]) {
             void ensureSignedUrl(p.file_path);
@@ -322,6 +420,141 @@ export function AcademicsPage({ onBackToDsa }: AcademicsPageProps) {
     } catch (err) {
       toast.error(err instanceof Error ? err.message : 'Delete failed');
     }
+  };
+
+  const renderResourceCard = (res: AcademicResource, showUnitAssign = false) => {
+    const thumbUrl = res.file_path ? signedUrls[res.file_path] : '';
+    return (
+      <div
+        key={res.id}
+        className="group bg-white border border-slate-200 hover:border-[#1d4ed8]/50 rounded-2xl overflow-hidden shadow-xs hover:shadow-md transition flex flex-col"
+      >
+        {/* Preview Header */}
+        <button
+          type="button"
+          onClick={() => handleOpenResource(res)}
+          className="w-full text-left cursor-pointer"
+        >
+          {res.resource_type === 'photo' ? (
+            <div className="h-36 bg-slate-100 border-b border-slate-200 overflow-hidden flex items-center justify-center">
+              {thumbUrl ? (
+                <img
+                  src={thumbUrl}
+                  alt={res.title}
+                  className="h-full w-full object-cover group-hover:scale-103 transition duration-300"
+                />
+              ) : (
+                <ImageIcon className="h-8 w-8 text-slate-300" />
+              )}
+            </div>
+          ) : res.resource_type === 'pdf' ? (
+            <div className="h-24 bg-gradient-to-br from-slate-50 to-blue-50/70 border-b border-slate-200 flex items-center justify-center">
+              <div className="flex flex-col items-center gap-1 text-[#1e3a8a]">
+                <FileText className="h-7 w-7" />
+                <span className="text-[10px] font-mono uppercase tracking-wider">
+                  Click to Read PDF
+                </span>
+              </div>
+            </div>
+          ) : (
+            <div className="h-24 bg-slate-50 border-b border-slate-200 p-3 overflow-hidden">
+              <p className="text-xs text-slate-600 line-clamp-4 whitespace-pre-wrap">
+                {res.content || 'Empty note'}
+              </p>
+            </div>
+          )}
+        </button>
+
+        {/* Card Footer */}
+        <div className="p-3.5 flex-1 flex flex-col justify-between gap-2.5">
+          <div>
+            <div className="flex flex-wrap items-center gap-1.5 mb-1.5">
+              <span
+                className={`text-[10px] font-mono font-semibold uppercase px-2 py-0.5 rounded-md ${
+                  res.resource_type === 'pdf'
+                    ? 'bg-red-50 text-red-700 border border-red-200'
+                    : res.resource_type === 'photo'
+                      ? 'bg-blue-50 text-[#1e3a8a] border border-blue-200'
+                      : 'bg-slate-100 text-slate-700 border border-slate-200'
+                }`}
+              >
+                {res.resource_type}
+              </span>
+              <span className="text-[10px] font-medium uppercase px-2 py-0.5 rounded-md bg-slate-100 text-slate-600">
+                {res.category === 'pyq' ? 'PYQ' : 'Notes'}
+              </span>
+              {res.year && (
+                <span className="text-[10px] font-mono px-2 py-0.5 rounded-md bg-[#0f172a] text-white">
+                  {res.year}
+                </span>
+              )}
+            </div>
+
+            <button
+              type="button"
+              onClick={() => handleOpenResource(res)}
+              className="text-sm font-semibold text-[#0f172a] hover:text-[#1d4ed8] text-left line-clamp-2 cursor-pointer"
+            >
+              {res.title}
+            </button>
+          </div>
+
+          {showUnitAssign && subjectUnits.length > 0 && (
+            <select
+              value={res.unit_id ?? ''}
+              onChange={(e) => handleMoveToUnit(res.id, e.target.value || null)}
+              aria-label="Move to Unit"
+              className="w-full rounded-lg bg-slate-50 border border-slate-200 px-2.5 py-1.5 text-[11px] text-slate-700 focus:outline-none focus:border-[#1d4ed8]"
+            >
+              <option value="">Move to Unit...</option>
+              {subjectUnits.map((u) => (
+                <option key={u.id} value={u.id}>
+                  {u.name}
+                </option>
+              ))}
+            </select>
+          )}
+
+          <div className="flex items-center justify-between pt-2 border-t border-slate-100 text-[11px] text-slate-400">
+            <span className="font-mono">
+              {new Date(res.created_at).toLocaleDateString('en-US', {
+                month: 'short',
+                day: 'numeric',
+                year: 'numeric',
+              })}
+            </span>
+
+            {confirmDeleteResId === res.id ? (
+              <div className="inline-flex items-center gap-1">
+                <button
+                  type="button"
+                  onClick={() => handleDeleteResource(res)}
+                  className="px-2 py-0.5 rounded bg-rose-600 text-white text-[10px] font-medium cursor-pointer"
+                >
+                  Confirm?
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setConfirmDeleteResId(null)}
+                  className="px-1.5 py-0.5 rounded border border-slate-200 text-slate-600 text-[10px] cursor-pointer"
+                >
+                  Cancel
+                </button>
+              </div>
+            ) : (
+              <button
+                type="button"
+                onClick={() => setConfirmDeleteResId(res.id)}
+                aria-label="Delete resource"
+                className="p-1 rounded text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition cursor-pointer"
+              >
+                <Trash2 className="h-3.5 w-3.5" />
+              </button>
+            )}
+          </div>
+        </div>
+      </div>
+    );
   };
 
   const renderSidebar = () => (
@@ -415,9 +648,7 @@ export function AcademicsPage({ onBackToDsa }: AcademicsPageProps) {
               ) : (
                 <button
                   type="button"
-                  onClick={() => {
-                    setSelectedSubjectId(sub.id);
-                  }}
+                  onClick={() => setSelectedSubjectId(sub.id)}
                   className="flex-1 min-w-0 text-left cursor-pointer"
                 >
                   <p className="text-xs font-semibold truncate">{sub.name}</p>
@@ -617,29 +848,70 @@ export function AcademicsPage({ onBackToDsa }: AcademicsPageProps) {
                         )}
                       </div>
                       <p className="text-xs text-slate-500 mt-0.5">
-                        {subjectResources.length} resource{subjectResources.length === 1 ? '' : 's'} shown
+                        {subjectUnits.length} unit{subjectUnits.length === 1 ? '' : 's'} ·{' '}
+                        {subjectResources.length} resource{subjectResources.length === 1 ? '' : 's'}
                       </p>
                     </div>
 
                     <div className="flex flex-wrap items-center gap-2">
                       <button
                         type="button"
-                        onClick={() => openModal('upload')}
-                        className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#1e3a8a] hover:bg-[#1d4ed8] text-xs font-medium text-white shadow-xs transition cursor-pointer"
+                        onClick={() => setAddingUnit((v) => !v)}
+                        className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-[#0f172a] hover:bg-[#1e3a8a] text-xs font-medium text-white shadow-xs transition cursor-pointer"
                       >
-                        <UploadCloud className="h-4 w-4" />
+                        <FolderPlus className="h-3.5 w-3.5" />
+                        + Add Unit
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => openModal('upload')}
+                        className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-[#1e3a8a] hover:bg-[#1d4ed8] text-xs font-medium text-white shadow-xs transition cursor-pointer"
+                      >
+                        <UploadCloud className="h-3.5 w-3.5" />
                         + Upload PDF / Photo
                       </button>
                       <button
                         type="button"
                         onClick={() => openModal('note')}
-                        className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-white hover:bg-slate-50 text-xs font-medium text-[#0f172a] border border-slate-300 transition cursor-pointer"
+                        className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-white hover:bg-slate-50 text-xs font-medium text-[#0f172a] border border-slate-300 transition cursor-pointer"
                       >
-                        <StickyNote className="h-4 w-4 text-[#1e3a8a]" />
-                        + Add Quick Note
+                        <StickyNote className="h-3.5 w-3.5 text-[#1e3a8a]" />
+                        + Quick Note
                       </button>
                     </div>
                   </div>
+
+                  {/* Inline Add Unit Form */}
+                  {addingUnit && (
+                    <form
+                      onSubmit={handleCreateUnit}
+                      className="flex flex-col sm:flex-row gap-2 p-3 rounded-xl bg-slate-50 border border-slate-200"
+                    >
+                      <input
+                        autoFocus
+                        required
+                        value={newUnitName}
+                        onChange={(e) => setNewUnitName(e.target.value)}
+                        placeholder="Unit name (e.g. Unit 1, Unit 2, Mid-Sem)..."
+                        className="flex-1 rounded-lg bg-white border border-slate-300 px-3 py-1.5 text-xs text-slate-900 focus:outline-none focus:border-[#1d4ed8]"
+                      />
+                      <div className="flex gap-2 justify-end">
+                        <button
+                          type="button"
+                          onClick={() => setAddingUnit(false)}
+                          className="px-3 py-1.5 rounded-lg border border-slate-300 text-xs text-slate-600 cursor-pointer"
+                        >
+                          Cancel
+                        </button>
+                        <button
+                          type="submit"
+                          className="px-3.5 py-1.5 rounded-lg bg-[#1e3a8a] hover:bg-[#1d4ed8] text-xs font-medium text-white cursor-pointer"
+                        >
+                          Create Unit
+                        </button>
+                      </div>
+                    </form>
+                  )}
 
                   {/* Search + Category Tabs */}
                   <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-1">
@@ -672,146 +944,225 @@ export function AcademicsPage({ onBackToDsa }: AcademicsPageProps) {
                   </div>
                 </div>
 
-                {/* Resource Grid */}
-                {subjectResources.length === 0 ? (
-                  <div className="bg-white border border-slate-200 border-dashed rounded-2xl p-12 text-center space-y-3">
-                    <GraduationCap className="h-9 w-9 text-[#1e3a8a]/50 mx-auto" />
-                    <p className="text-sm font-semibold text-slate-800">
-                      No resources in {selectedSubject.name} yet
-                    </p>
-                    <p className="text-xs text-slate-500 max-w-sm mx-auto">
-                      Upload lecture PDFs, handwritten photo notes, PYQ papers, or write quick revision notes.
-                    </p>
-                  </div>
-                ) : (
-                  <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-4">
-                    {subjectResources.map((res) => {
-                      const thumbUrl = res.file_path ? signedUrls[res.file_path] : '';
-                      return (
-                        <div
-                          key={res.id}
-                          className="group bg-white border border-slate-200 hover:border-[#1d4ed8]/50 rounded-2xl overflow-hidden shadow-xs hover:shadow-md transition flex flex-col"
-                        >
-                          {/* Preview Header */}
-                          <button
-                            type="button"
-                            onClick={() => handleOpenResource(res)}
-                            className="w-full text-left cursor-pointer"
-                          >
-                            {res.resource_type === 'photo' ? (
-                              <div className="h-40 bg-slate-100 border-b border-slate-200 overflow-hidden flex items-center justify-center">
-                                {thumbUrl ? (
-                                  <img
-                                    src={thumbUrl}
-                                    alt={res.title}
-                                    className="h-full w-full object-cover group-hover:scale-103 transition duration-300"
-                                  />
-                                ) : (
-                                  <ImageIcon className="h-8 w-8 text-slate-300" />
-                                )}
-                              </div>
-                            ) : res.resource_type === 'pdf' ? (
-                              <div className="h-28 bg-gradient-to-br from-slate-50 to-blue-50/70 border-b border-slate-200 flex items-center justify-center">
-                                <div className="flex flex-col items-center gap-1 text-[#1e3a8a]">
-                                  <FileText className="h-8 w-8" />
-                                  <span className="text-[10px] font-mono uppercase tracking-wider">
-                                    Click to Read PDF
-                                  </span>
-                                </div>
-                              </div>
+                {/* Collapsible Unit Cards */}
+                <div className="space-y-4">
+                  {subjectUnits.map((unit) => {
+                    const unitRes = subjectResources.filter((r) => r.unit_id === unit.id);
+                    const isCollapsed = Boolean(collapsedUnits[unit.id]);
+                    const menuOpen = addMenuUnitId === unit.id;
+
+                    return (
+                      <section
+                        key={unit.id}
+                        className="bg-white border border-slate-200 rounded-2xl shadow-xs overflow-visible"
+                      >
+                        {/* Unit Header */}
+                        <div className="px-4 py-3.5 border-b border-slate-100 flex flex-wrap items-center justify-between gap-2 bg-slate-50/60 rounded-t-2xl">
+                          <div className="flex items-center gap-2 min-w-0 flex-1">
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setCollapsedUnits((prev) => ({ ...prev, [unit.id]: !isCollapsed }))
+                              }
+                              className="p-1 rounded-lg hover:bg-slate-200/70 text-slate-600 cursor-pointer shrink-0"
+                            >
+                              {isCollapsed ? (
+                                <ChevronRight className="h-4 w-4" />
+                              ) : (
+                                <ChevronDown className="h-4 w-4" />
+                              )}
+                            </button>
+
+                            {editingUnit?.id === unit.id ? (
+                              <form onSubmit={handleRenameUnit} className="flex-1 max-w-xs">
+                                <input
+                                  autoFocus
+                                  value={editingUnit.name}
+                                  onChange={(e) =>
+                                    setEditingUnit({ ...editingUnit, name: e.target.value })
+                                  }
+                                  onBlur={() => setEditingUnit(null)}
+                                  className="w-full rounded-lg bg-white border border-[#1d4ed8] px-2.5 py-1 text-xs font-semibold text-slate-900"
+                                />
+                              </form>
                             ) : (
-                              <div className="h-28 bg-slate-50 border-b border-slate-200 p-3.5 overflow-hidden">
-                                <p className="text-xs text-slate-600 line-clamp-4 whitespace-pre-wrap">
-                                  {res.content || 'Empty note'}
-                                </p>
-                              </div>
-                            )}
-                          </button>
-
-                          {/* Card Footer */}
-                          <div className="p-3.5 flex-1 flex flex-col justify-between gap-2.5">
-                            <div>
-                              <div className="flex flex-wrap items-center gap-1.5 mb-1.5">
-                                <span
-                                  className={`text-[10px] font-mono font-semibold uppercase px-2 py-0.5 rounded-md ${
-                                    res.resource_type === 'pdf'
-                                      ? 'bg-red-50 text-red-700 border border-red-200'
-                                      : res.resource_type === 'photo'
-                                        ? 'bg-blue-50 text-[#1e3a8a] border border-blue-200'
-                                        : 'bg-slate-100 text-slate-700 border border-slate-200'
-                                  }`}
-                                >
-                                  {res.resource_type}
-                                </span>
-                                <span className="text-[10px] font-medium uppercase px-2 py-0.5 rounded-md bg-slate-100 text-slate-600">
-                                  {res.category === 'pyq' ? 'PYQ' : 'Notes'}
-                                </span>
-                                {res.year && (
-                                  <span className="text-[10px] font-mono px-2 py-0.5 rounded-md bg-[#0f172a] text-white">
-                                    {res.year}
-                                  </span>
-                                )}
-                              </div>
-
                               <button
                                 type="button"
-                                onClick={() => handleOpenResource(res)}
-                                className="text-sm font-semibold text-[#0f172a] hover:text-[#1d4ed8] text-left line-clamp-2 cursor-pointer"
+                                onClick={() =>
+                                  setCollapsedUnits((prev) => ({
+                                    ...prev,
+                                    [unit.id]: !isCollapsed,
+                                  }))
+                                }
+                                className="flex items-center gap-2 min-w-0 text-left cursor-pointer"
                               >
-                                {res.title}
+                                <Layers className="h-4 w-4 text-[#1e3a8a] shrink-0" />
+                                <h2 className="text-sm font-bold text-[#0f172a] truncate">
+                                  {unit.name}
+                                </h2>
+                                <span className="px-2 py-0.5 rounded-full text-[11px] font-mono bg-blue-50 text-[#1e3a8a] border border-blue-200 shrink-0">
+                                  {unitRes.length}
+                                </span>
                               </button>
-                            </div>
+                            )}
+                          </div>
 
-                            <div className="flex items-center justify-between pt-2 border-t border-slate-100 text-[11px] text-slate-400">
-                              <span className="font-mono">
-                                {new Date(res.created_at).toLocaleDateString('en-US', {
-                                  month: 'short',
-                                  day: 'numeric',
-                                  year: 'numeric',
-                                })}
-                              </span>
+                          <div className="flex items-center gap-1.5 shrink-0 relative">
+                            {/* Prominent + Add More button */}
+                            <div className="relative">
+                              <button
+                                type="button"
+                                onClick={() => setAddMenuUnitId(menuOpen ? null : unit.id)}
+                                className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-[#1e3a8a] hover:bg-[#1d4ed8] text-white text-xs font-medium transition cursor-pointer"
+                              >
+                                <Plus className="h-3.5 w-3.5" />
+                                <span>Add More</span>
+                              </button>
 
-                              {confirmDeleteResId === res.id ? (
-                                <div className="inline-flex items-center gap-1">
+                              {menuOpen && (
+                                <div className="absolute right-0 mt-1.5 w-44 rounded-xl bg-white border border-slate-200 shadow-xl py-1 z-30">
                                   <button
                                     type="button"
-                                    onClick={() => handleDeleteResource(res)}
-                                    className="px-2 py-0.5 rounded bg-rose-600 text-white text-[10px] font-medium cursor-pointer"
+                                    onClick={() =>
+                                      openModal('upload', { unitId: unit.id, category: 'notes' })
+                                    }
+                                    className="w-full px-3 py-2 text-left text-xs text-slate-700 hover:bg-blue-50 hover:text-[#1e3a8a] flex items-center gap-2 cursor-pointer"
                                   >
-                                    Confirm?
+                                    <UploadCloud className="h-3.5 w-3.5" />
+                                    Add PDF / Photos
                                   </button>
                                   <button
                                     type="button"
-                                    onClick={() => setConfirmDeleteResId(null)}
-                                    className="px-1.5 py-0.5 rounded border border-slate-200 text-slate-600 text-[10px] cursor-pointer"
+                                    onClick={() =>
+                                      openModal('upload', { unitId: unit.id, category: 'pyq' })
+                                    }
+                                    className="w-full px-3 py-2 text-left text-xs text-slate-700 hover:bg-blue-50 hover:text-[#1e3a8a] flex items-center gap-2 cursor-pointer"
                                   >
-                                    Cancel
+                                    <FileText className="h-3.5 w-3.5" />
+                                    Add PYQ
+                                  </button>
+                                  <button
+                                    type="button"
+                                    onClick={() =>
+                                      openModal('note', { unitId: unit.id, category: 'notes' })
+                                    }
+                                    className="w-full px-3 py-2 text-left text-xs text-slate-700 hover:bg-blue-50 hover:text-[#1e3a8a] flex items-center gap-2 cursor-pointer"
+                                  >
+                                    <StickyNote className="h-3.5 w-3.5" />
+                                    Add Note
                                   </button>
                                 </div>
-                              ) : (
-                                <button
-                                  type="button"
-                                  onClick={() => setConfirmDeleteResId(res.id)}
-                                  aria-label="Delete resource"
-                                  className="p-1 rounded text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition cursor-pointer"
-                                >
-                                  <Trash2 className="h-3.5 w-3.5" />
-                                </button>
                               )}
                             </div>
+
+                            <button
+                              type="button"
+                              title="Rename unit"
+                              onClick={() => setEditingUnit({ id: unit.id, name: unit.name })}
+                              className="p-1.5 rounded-lg text-slate-400 hover:text-[#0f172a] hover:bg-slate-100 cursor-pointer"
+                            >
+                              <Edit2 className="h-3.5 w-3.5" />
+                            </button>
+
+                            {confirmDeleteUnitId === unit.id ? (
+                              <div className="inline-flex items-center gap-1">
+                                <button
+                                  type="button"
+                                  onClick={() => handleDeleteUnit(unit.id)}
+                                  className="px-2 py-1 rounded bg-rose-600 text-white text-[10px] font-medium cursor-pointer"
+                                >
+                                  Del
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => setConfirmDeleteUnitId(null)}
+                                  className="px-1.5 py-1 rounded border border-slate-300 text-[10px] text-slate-600 cursor-pointer"
+                                >
+                                  No
+                                </button>
+                              </div>
+                            ) : (
+                              <button
+                                type="button"
+                                title="Delete unit"
+                                onClick={() => setConfirmDeleteUnitId(unit.id)}
+                                className="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 cursor-pointer"
+                              >
+                                <Trash2 className="h-3.5 w-3.5" />
+                              </button>
+                            )}
                           </div>
                         </div>
-                      );
-                    })}
-                  </div>
-                )}
+
+                        {/* Unit Body */}
+                        {!isCollapsed && (
+                          <div className="p-4">
+                            {unitRes.length === 0 ? (
+                              <div className="rounded-xl border border-dashed border-slate-200 bg-slate-50/50 py-6 px-4 text-center">
+                                <p className="text-xs text-slate-500 mb-2">
+                                  No files or notes in {unit.name} yet.
+                                </p>
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    openModal('upload', { unitId: unit.id, category: 'notes' })
+                                  }
+                                  className="inline-flex items-center gap-1 text-xs font-medium text-[#1d4ed8] hover:underline cursor-pointer"
+                                >
+                                  <Plus className="h-3.5 w-3.5" />
+                                  Add PDF, Photos, or Notes to {unit.name}
+                                </button>
+                              </div>
+                            ) : (
+                              <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-4">
+                                {unitRes.map((res) => renderResourceCard(res, true))}
+                              </div>
+                            )}
+                          </div>
+                        )}
+                      </section>
+                    );
+                  })}
+
+                  {/* Unassigned Resources (where unit_id is null) */}
+                  {unassignedResources.length > 0 && (
+                    <section className="bg-white border border-slate-200 rounded-2xl shadow-xs overflow-hidden">
+                      <div className="px-4 py-3 border-b border-slate-100 flex items-center justify-between bg-slate-50/60">
+                        <div className="flex items-center gap-2">
+                          <BookOpen className="h-4 w-4 text-slate-500" />
+                          <h2 className="text-sm font-bold text-slate-700">
+                            {subjectUnits.length > 0 ? 'Unassigned Resources' : 'All Resources'}
+                          </h2>
+                          <span className="px-2 py-0.5 rounded-full text-[11px] font-mono bg-slate-100 text-slate-600 border border-slate-200">
+                            {unassignedResources.length}
+                          </span>
+                        </div>
+                      </div>
+                      <div className="p-4 grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-4">
+                        {unassignedResources.map((res) => renderResourceCard(res, true))}
+                      </div>
+                    </section>
+                  )}
+
+                  {subjectUnits.length === 0 && unassignedResources.length === 0 && (
+                    <div className="bg-white border border-slate-200 border-dashed rounded-2xl p-12 text-center space-y-3">
+                      <GraduationCap className="h-9 w-9 text-[#1e3a8a]/50 mx-auto" />
+                      <p className="text-sm font-semibold text-slate-800">
+                        Organize {selectedSubject.name} into Units
+                      </p>
+                      <p className="text-xs text-slate-500 max-w-sm mx-auto">
+                        Create Units (like Unit 1, Unit 2, Mid-Sem) or upload PDFs, Photos, and Quick Notes directly.
+                      </p>
+                    </div>
+                  )}
+                </div>
               </>
             ) : (
               <div className="bg-white border border-slate-200 border-dashed rounded-2xl p-12 text-center space-y-3">
                 <BookOpen className="h-9 w-9 text-[#1e3a8a]/50 mx-auto" />
                 <h2 className="text-base font-bold text-[#0f172a]">Welcome to Shelby Academics</h2>
                 <p className="text-xs text-slate-500 max-w-sm mx-auto">
-                  Create your first subject (e.g., MLT, DBMS, OS) in the left sidebar to organize Notes, PYQs, PDFs, and Photos.
+                  Create your first subject (e.g., MLT, DBMS, OS) to organize Units, Notes, PYQs, PDFs, and Photos.
                 </p>
                 <button
                   type="button"
@@ -845,7 +1196,23 @@ export function AcademicsPage({ onBackToDsa }: AcademicsPageProps) {
             </div>
 
             <form onSubmit={handleSubmitModal} className="space-y-3.5">
-              <div className="grid grid-cols-2 gap-3">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-xs font-medium text-slate-600 mb-1">Unit</label>
+                  <select
+                    value={formUnitId}
+                    onChange={(e) => setFormUnitId(e.target.value)}
+                    className="w-full rounded-xl bg-slate-50 border border-slate-300 px-3 py-2 text-xs text-slate-900"
+                  >
+                    <option value="">Unassigned</option>
+                    {subjectUnits.map((u) => (
+                      <option key={u.id} value={u.id}>
+                        {u.name}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
                 <div>
                   <label className="block text-xs font-medium text-slate-600 mb-1">Category</label>
                   <select
@@ -857,21 +1224,21 @@ export function AcademicsPage({ onBackToDsa }: AcademicsPageProps) {
                     <option value="pyq">PYQ</option>
                   </select>
                 </div>
-
-                {formCategory === 'pyq' && (
-                  <div>
-                    <label className="block text-xs font-medium text-slate-600 mb-1">
-                      Year (optional)
-                    </label>
-                    <input
-                      value={formYear}
-                      onChange={(e) => setFormYear(e.target.value)}
-                      placeholder="e.g. 2024"
-                      className="w-full rounded-xl bg-slate-50 border border-slate-300 px-3 py-2 text-xs font-mono text-slate-900"
-                    />
-                  </div>
-                )}
               </div>
+
+              {formCategory === 'pyq' && (
+                <div>
+                  <label className="block text-xs font-medium text-slate-600 mb-1">
+                    Year (optional)
+                  </label>
+                  <input
+                    value={formYear}
+                    onChange={(e) => setFormYear(e.target.value)}
+                    placeholder="e.g. 2024"
+                    className="w-full rounded-xl bg-slate-50 border border-slate-300 px-3 py-2 text-xs font-mono text-slate-900"
+                  />
+                </div>
+              )}
 
               <div>
                 <label className="block text-xs font-medium text-slate-600 mb-1">
@@ -882,7 +1249,7 @@ export function AcademicsPage({ onBackToDsa }: AcademicsPageProps) {
                   value={formTitle}
                   onChange={(e) => setFormTitle(e.target.value)}
                   placeholder={
-                    modalMode === 'upload' ? 'e.g. Unit 3 Normalization Slides' : 'e.g. Deadlock Conditions'
+                    modalMode === 'upload' ? 'e.g. Unit 1 Lecture Slides' : 'e.g. Deadlock Conditions'
                   }
                   className="w-full rounded-xl bg-slate-50 border border-slate-300 px-3 py-2 text-xs text-slate-900"
                 />
