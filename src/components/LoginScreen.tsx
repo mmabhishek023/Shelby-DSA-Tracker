@@ -47,8 +47,7 @@ export function LoginScreen() {
       >
         <div className="flex flex-col items-center text-center mb-6">
           <ShelbyLogo className="h-14 w-14 mb-3" />
-          <h1 className="text-2xl font-black italic tracking-[0.18em] text-zinc-100">SHELBY</h1>
-          <p className="text-xs font-mono text-zinc-400 mt-1">Private DSA Workspace</p>
+          <h1 className="text-2xl font-black italic tracking-[0.18em] text-zinc-100">Shelby</h1>
         </div>
 
         {errorMsg && (

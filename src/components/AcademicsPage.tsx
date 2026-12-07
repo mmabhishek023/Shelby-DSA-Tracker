@@ -517,11 +517,8 @@ export function AcademicsPage({ onBackToDsa }: AcademicsPageProps) {
             <div className="h-8 w-8 rounded-lg bg-[#1d4ed8] flex items-center justify-center shadow-sm">
               <GraduationCap className="h-4 w-4 text-white" />
             </div>
-            <div className="flex items-baseline gap-2">
-              <span className="font-bold text-sm tracking-tight">Shelby Academics</span>
-              <span className="hidden sm:inline text-[10px] font-mono uppercase tracking-wider text-blue-200/80">
-                Notes &amp; PYQs
-              </span>
+            <div className="flex items-baseline">
+              <span className="font-bold text-sm tracking-tight">Shelby</span>
             </div>
           </div>
 

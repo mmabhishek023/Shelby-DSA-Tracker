@@ -84,11 +84,8 @@ export function Navbar({
             className="flex items-center gap-2.5 cursor-pointer select-none"
           >
             <ShelbyLogo className="h-8 w-8" />
-            <div className="hidden sm:flex items-baseline gap-1.5 whitespace-nowrap">
-              <span className="font-bold italic text-sm tracking-wide text-zinc-100">SHELBY</span>
-              <span className="hidden xl:inline text-[10px] font-mono uppercase tracking-wider text-zinc-500">
-                DSA
-              </span>
+            <div className="hidden sm:flex items-baseline whitespace-nowrap">
+              <span className="font-bold italic text-sm tracking-wide text-zinc-100">Shelby</span>
             </div>
           </button>
         </div>
