@@ -4,6 +4,7 @@ import {
   Check,
   ExternalLink,
   GitBranch,
+  GraduationCap,
   Layers,
   LogOut,
   Menu,
@@ -25,6 +26,7 @@ interface NavbarProps {
   dueCount: number;
   onOpenMobileSidebar: () => void;
   onReplayIntro: () => void;
+  onOpenAcademics: () => void;
 }
 
 export function Navbar({
@@ -33,6 +35,7 @@ export function Navbar({
   dueCount,
   onOpenMobileSidebar,
   onReplayIntro,
+  onOpenAcademics,
 }: NavbarProps) {
   const { data, isLocalFallback, resetLocalData, updateLeetCodeUsername, signOut } = useDsa();
   const { isSundayNow: sundayActive } = useLocalClock();
@@ -125,8 +128,17 @@ export function Navbar({
           })}
         </nav>
 
-        {/* LeetCode Profile + Storage Mode */}
+        {/* Academics Mode Switcher + LeetCode Profile + Storage Mode */}
         <div className="flex items-center gap-2 shrink-0">
+          <button
+            type="button"
+            onClick={onOpenAcademics}
+            title="Switch to Shelby Academics (White & Navy Blue)"
+            className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-blue-950/60 hover:bg-blue-900/70 border border-blue-500/30 text-xs font-medium text-blue-200 hover:text-white transition cursor-pointer"
+          >
+            <GraduationCap className="h-3.5 w-3.5" />
+            <span className="hidden md:inline">Academics</span>
+          </button>
           {editingProfile ? (
             <form onSubmit={handleSaveProfile} className="flex items-center gap-1">
               <input

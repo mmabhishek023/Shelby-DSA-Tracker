@@ -10,6 +10,7 @@ import { SheetTab } from './components/SheetTab';
 import { AIImportTab } from './components/AIImportTab';
 import { RevisionsTab } from './components/RevisionsTab';
 import { SundayContestTab } from './components/SundayContestTab';
+import { AcademicsPage } from './components/AcademicsPage';
 import { RacingIntro } from './components/RacingIntro';
 import { useLocalClock } from './utils/dateUtils';
 import type { ActiveTab, SelectedNode } from './types/dsa';
@@ -19,6 +20,7 @@ const INTRO_SEEN_KEY = 'shelby_racing_intro_seen';
 function AppShell() {
   const { authChecked, session, isLocalFallback, isLoading, data } = useDsa();
   const { todayStr } = useLocalClock();
+  const [appMode, setAppMode] = useState<'dsa' | 'academics'>('dsa');
   const [activeTab, setActiveTab] = useState<ActiveTab>('tracker');
   const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
   const [selectedNode, setSelectedNode] = useState<SelectedNode | null>(null);
@@ -70,6 +72,10 @@ function AppShell() {
     );
   }
 
+  if (appMode === 'academics') {
+    return <AcademicsPage onBackToDsa={() => setAppMode('dsa')} />;
+  }
+
   return (
     <>
       {showIntro && <RacingIntro onComplete={handleIntroComplete} />}
@@ -80,6 +86,7 @@ function AppShell() {
           dueCount={dueCount}
           onOpenMobileSidebar={() => setMobileSidebarOpen(true)}
           onReplayIntro={() => setShowIntro(true)}
+          onOpenAcademics={() => setAppMode('academics')}
         />
 
         <div className="flex-1">
