@@ -4,6 +4,18 @@ import tailwindcss from '@tailwindcss/vite';
 
 export default defineConfig({
   plugins: [react(), tailwindcss()],
+  build: {
+    rollupOptions: {
+      output: {
+        manualChunks: {
+          'vendor-react': ['react', 'react-dom'],
+          'vendor-supabase': ['@supabase/supabase-js'],
+          'vendor-motion': ['framer-motion', 'lucide-react', 'sonner'],
+          'vendor-sheets': ['xlsx', 'papaparse'],
+        },
+      },
+    },
+  },
   server: {
     host: true,
     port: 5173,

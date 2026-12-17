@@ -35,8 +35,11 @@ import {
   deleteAcademicResource,
   deleteSubject,
   deleteUnit,
+  downloadAcademicFile,
   fetchAcademicsData,
   getSignedResourceUrl,
+  getSignedResourceUrlsBatch,
+  readCachedAcademicsData,
   renameSubject,
   renameUnit,
   updateResourceNote,
@@ -53,12 +56,25 @@ interface AcademicsPageProps {
   onBackToDsa: () => void;
 }
 
+const LAST_SUBJECT_KEY = 'shelby_last_academic_subject_id';
+
+function formatFileSize(bytes: number): string {
+  if (bytes < 1024) return `${bytes} B`;
+  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(0)} KB`;
+  return `${(bytes / (1024 * 1024)).toFixed(2)} MB`;
+}
+
 export function AcademicsPage({ onBackToDsa }: AcademicsPageProps) {
-  const [loading, setLoading] = useState(true);
-  const [subjects, setSubjects] = useState<AcademicSubject[]>([]);
-  const [units, setUnits] = useState<AcademicUnit[]>([]);
-  const [resources, setResources] = useState<AcademicResource[]>([]);
-  const [selectedSubjectId, setSelectedSubjectId] = useState<string | null>(null);
+  const initialCache = useMemo(() => readCachedAcademicsData(), []);
+  const [loading, setLoading] = useState(!initialCache);
+  const [subjects, setSubjects] = useState<AcademicSubject[]>(() => initialCache?.subjects ?? []);
+  const [units, setUnits] = useState<AcademicUnit[]>(() => initialCache?.units ?? []);
+  const [resources, setResources] = useState<AcademicResource[]>(() => initialCache?.resources ?? []);
+  const [selectedSubjectId, setSelectedSubjectId] = useState<string | null>(() => {
+    const saved = localStorage.getItem(LAST_SUBJECT_KEY);
+    if (saved && initialCache?.subjects.some((s) => s.id === saved)) return saved;
+    return initialCache?.subjects[0]?.id ?? null;
+  });
 
   // Signed URL cache for thumbnails & viewers
   const [signedUrls, setSignedUrls] = useState<Record<string, string>>({});
@@ -118,25 +134,36 @@ export function AcademicsPage({ onBackToDsa }: AcademicsPageProps) {
   } | null>(null);
 
   const loadAll = useCallback(async () => {
-    setLoading(true);
+    if (!initialCache) setLoading(true);
     try {
       const { subjects: subs, units: fetchedUnits, resources: res } = await fetchAcademicsData();
       setSubjects(subs);
       setUnits(fetchedUnits);
       setResources(res);
       if (subs.length > 0) {
-        setSelectedSubjectId((prev) => (prev && subs.some((s) => s.id === prev) ? prev : subs[0].id));
+        setSelectedSubjectId((prev) => {
+          if (prev && subs.some((s) => s.id === prev)) return prev;
+          const saved = localStorage.getItem(LAST_SUBJECT_KEY);
+          if (saved && subs.some((s) => s.id === saved)) return saved;
+          return subs[0].id;
+        });
       }
     } catch (err) {
       toast.error(err instanceof Error ? err.message : 'Failed to load Academics data');
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [initialCache]);
 
   useEffect(() => {
     loadAll();
   }, [loadAll]);
+
+  useEffect(() => {
+    if (selectedSubjectId) {
+      localStorage.setItem(LAST_SUBJECT_KEY, selectedSubjectId);
+    }
+  }, [selectedSubjectId]);
 
   const ensureSignedUrl = useCallback(
     async (filePath: string): Promise<string> => {
@@ -181,27 +208,25 @@ export function AcademicsPage({ onBackToDsa }: AcademicsPageProps) {
     [subjectResources, subjectUnits],
   );
 
-  // Preload signed URLs for photo thumbnails in the active subject
+  // Batch preload signed URLs for photo thumbnails in the active subject
   useEffect(() => {
-    const photosToLoad = subjectResources.filter(
-      (r) => r.resource_type === 'photo' && r.file_path && !signedUrls[r.file_path],
-    );
-    if (photosToLoad.length === 0) return;
+    const missingPaths = subjectResources
+      .filter((r) => r.resource_type === 'photo' && r.file_path && !signedUrls[r.file_path])
+      .map((r) => r.file_path!)
+      .filter(Boolean);
+    if (missingPaths.length === 0) return;
 
     let cancelled = false;
-    Promise.all(
-      photosToLoad.map(async (p) => {
-        if (!p.file_path) return;
-        try {
-          const url = await getSignedResourceUrl(p.file_path);
-          if (!cancelled && url) {
-            setSignedUrls((prev) => ({ ...prev, [p.file_path!]: url }));
-          }
-        } catch {
-          // ignore thumbnail preload error
+    getSignedResourceUrlsBatch(missingPaths)
+      .then((urlMap) => {
+        if (!cancelled && Object.keys(urlMap).length > 0) {
+          setSignedUrls((prev) => ({ ...prev, ...urlMap }));
         }
-      }),
-    );
+      })
+      .catch(() => {
+        // ignore thumbnail preload error
+      });
+
     return () => {
       cancelled = true;
     };
@@ -459,6 +484,15 @@ export function AcademicsPage({ onBackToDsa }: AcademicsPageProps) {
     }
   };
 
+  const handleDownloadResource = async (res: AcademicResource) => {
+    try {
+      await downloadAcademicFile(res);
+      toast.success('Downloading file...');
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : 'Download failed');
+    }
+  };
+
   const renderResourceCard = (res: AcademicResource, showUnitAssign = false) => {
     const thumbUrl = res.file_path ? signedUrls[res.file_path] : '';
     return (
@@ -478,6 +512,7 @@ export function AcademicsPage({ onBackToDsa }: AcademicsPageProps) {
                 <img
                   src={thumbUrl}
                   alt={res.title}
+                  loading="lazy"
                   className="h-full w-full object-cover group-hover:scale-103 transition duration-300"
                 />
               ) : (
@@ -595,14 +630,27 @@ export function AcademicsPage({ onBackToDsa }: AcademicsPageProps) {
                 </button>
               </div>
             ) : (
-              <button
-                type="button"
-                onClick={() => setConfirmDeleteResId(res.id)}
-                aria-label="Delete resource"
-                className="p-1 rounded text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition cursor-pointer"
-              >
-                <Trash2 className="h-3.5 w-3.5" />
-              </button>
+              <div className="flex items-center gap-1">
+                {res.file_path && (
+                  <button
+                    type="button"
+                    onClick={() => handleDownloadResource(res)}
+                    aria-label="Download file"
+                    title="Download"
+                    className="p-1.5 rounded text-slate-400 hover:text-[#1d4ed8] hover:bg-blue-50 transition cursor-pointer"
+                  >
+                    <Download className="h-3.5 w-3.5" />
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={() => setConfirmDeleteResId(res.id)}
+                  aria-label="Delete resource"
+                  className="p-1.5 rounded text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition cursor-pointer"
+                >
+                  <Trash2 className="h-3.5 w-3.5" />
+                </button>
+              </div>
             )}
           </div>
         </div>
@@ -1394,6 +1442,7 @@ export function AcademicsPage({ onBackToDsa }: AcademicsPageProps) {
               ) : (
                 <div>
                   <label
+                    htmlFor="academics-file-input"
                     onDragOver={(e) => {
                       e.preventDefault();
                       setDragActive(true);
@@ -1415,29 +1464,49 @@ export function AcademicsPage({ onBackToDsa }: AcademicsPageProps) {
                     <p className="text-xs font-medium text-slate-800">
                       {selectedFiles.length > 0
                         ? `${selectedFiles.length} file${selectedFiles.length === 1 ? '' : 's'} selected`
-                        : 'Drop PDFs or multiple Photos here'}
+                        : 'Tap to choose PDFs or Photos'}
                     </p>
                     <p className="text-[11px] text-slate-500 mt-0.5">
-                      Accepts .pdf, .png, .jpg, .jpeg, .webp
+                      Accepts .pdf, .png, .jpg, .jpeg, .webp, .heic
                     </p>
-                    <input
-                      type="file"
-                      multiple
-                      accept=".pdf,.png,.jpg,.jpeg,.webp,application/pdf,image/*"
-                      className="hidden"
-                      onChange={(e) => {
-                        const files = Array.from(e.target.files ?? []);
-                        if (files.length > 0) setSelectedFiles(files);
-                      }}
-                    />
                   </label>
+                  <input
+                    id="academics-file-input"
+                    type="file"
+                    multiple
+                    accept="application/pdf,image/*,.pdf,.png,.jpg,.jpeg,.webp,.heic,.heif"
+                    className="sr-only"
+                    onChange={(e) => {
+                      const files = Array.from(e.target.files ?? []);
+                      if (files.length > 0) setSelectedFiles(files);
+                      e.target.value = '';
+                    }}
+                  />
+
+                  {selectedFiles.length > 0 && (
+                    <ul className="mt-2.5 max-h-28 overflow-y-auto space-y-1 text-left">
+                      {selectedFiles.map((f, idx) => (
+                        <li
+                          key={`${f.name}-${idx}`}
+                          className="flex items-center justify-between gap-2 rounded-lg bg-slate-50 border border-slate-200 px-2.5 py-1 text-[11px] text-slate-700"
+                        >
+                          <span className="truncate font-medium">{f.name}</span>
+                          <span className="font-mono text-slate-400 shrink-0">
+                            {formatFileSize(f.size)}
+                          </span>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
 
                   {uploadProgress && (
                     <div className="mt-2 space-y-1">
                       <div className="flex justify-between text-[11px] font-mono text-slate-600">
-                        <span>Uploading...</span>
                         <span>
-                          {uploadProgress.done}/{uploadProgress.total}
+                          Uploading {uploadProgress.done}/{uploadProgress.total}...
+                        </span>
+                        <span>
+                          {Math.round((uploadProgress.done / uploadProgress.total) * 100)}%
                         </span>
                       </div>
                       <div className="h-1.5 rounded-full bg-slate-200 overflow-hidden">
@@ -1467,7 +1536,11 @@ export function AcademicsPage({ onBackToDsa }: AcademicsPageProps) {
                   className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#0f172a] hover:bg-[#1e3a8a] disabled:opacity-50 text-xs font-medium text-white cursor-pointer"
                 >
                   {submitting && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
-                  {modalMode === 'upload' ? 'Upload & Save' : 'Save Note'}
+                  {submitting && uploadProgress
+                    ? `Uploading ${uploadProgress.done}/${uploadProgress.total}...`
+                    : modalMode === 'upload'
+                      ? 'Upload & Save'
+                      : 'Save Note'}
                 </button>
               </div>
             </form>
@@ -1516,14 +1589,14 @@ export function AcademicsPage({ onBackToDsa }: AcademicsPageProps) {
                   <ExternalLink className="h-3.5 w-3.5" />
                   <span className="hidden sm:inline">New Tab</span>
                 </a>
-                <a
-                  href={pdfViewer.url}
-                  download={pdfViewer.resource.file_name ?? 'document.pdf'}
-                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[#1d4ed8] hover:bg-blue-600 text-xs"
+                <button
+                  type="button"
+                  onClick={() => handleDownloadResource(pdfViewer.resource)}
+                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[#1d4ed8] hover:bg-blue-600 text-xs cursor-pointer"
                 >
                   <Download className="h-3.5 w-3.5" />
                   <span className="hidden sm:inline">Download</span>
-                </a>
+                </button>
                 <button
                   type="button"
                   onClick={() => setPdfViewer(null)}
@@ -1581,14 +1654,15 @@ export function AcademicsPage({ onBackToDsa }: AcademicsPageProps) {
                 >
                   <ZoomIn className="h-4 w-4" />
                 </button>
-                {url && (
-                  <a
-                    href={url}
-                    download={currentPhoto?.file_name ?? 'photo.png'}
-                    className="p-1.5 rounded-lg bg-white/10 hover:bg-white/20"
+                {currentPhoto && (
+                  <button
+                    type="button"
+                    onClick={() => handleDownloadResource(currentPhoto)}
+                    aria-label="Download photo"
+                    className="p-1.5 rounded-lg bg-white/10 hover:bg-white/20 cursor-pointer"
                   >
                     <Download className="h-4 w-4" />
-                  </a>
+                  </button>
                 )}
                 <button
                   type="button"

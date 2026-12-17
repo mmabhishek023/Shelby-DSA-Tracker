@@ -20,6 +20,36 @@ import type {
 } from '../types/dsa';
 
 const LOCAL_STORAGE_KEY = 'shelby_dsa_single_user_v3';
+const SWR_DSA_CACHE_KEY = 'shelby_dsa_swr_cache_v1';
+
+function readDsaCache(): DsaStoreData | null {
+  try {
+    const raw = localStorage.getItem(SWR_DSA_CACHE_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as DsaStoreData;
+    if (Array.isArray(parsed.topics) && Array.isArray(parsed.questions)) {
+      return {
+        leetcodeUsername: parsed.leetcodeUsername ?? '',
+        topics: parsed.topics,
+        patterns: parsed.patterns ?? [],
+        subPatterns: parsed.subPatterns ?? [],
+        questions: parsed.questions,
+        contests: parsed.contests ?? [],
+      };
+    }
+  } catch {
+    // ignore corrupted cache
+  }
+  return null;
+}
+
+function writeDsaCache(snapshot: DsaStoreData) {
+  try {
+    localStorage.setItem(SWR_DSA_CACHE_KEY, JSON.stringify(snapshot));
+  } catch {
+    // ignore quota errors
+  }
+}
 
 interface LeetCodeAllPair {
   stat?: {
@@ -116,17 +146,24 @@ function loadLocalData(): DsaStoreData {
 
 export function DsaProvider({ children }: { children: React.ReactNode }) {
   const isLocalFallback = !isSupabaseConfigured || !supabase;
+  const initialCache = useMemo(
+    () => (isLocalFallback ? loadLocalData() : readDsaCache()),
+    [isLocalFallback],
+  );
   const [authChecked, setAuthChecked] = useState<boolean>(isLocalFallback);
   const [session, setSession] = useState<Session | null>(null);
-  const [isLoading, setIsLoading] = useState<boolean>(true);
-  const [data, setData] = useState<DsaStoreData>({
-    leetcodeUsername: '',
-    topics: [],
-    patterns: [],
-    subPatterns: [],
-    questions: [],
-    contests: [],
-  });
+  const [isLoading, setIsLoading] = useState<boolean>(() => !initialCache);
+  const [data, setData] = useState<DsaStoreData>(
+    () =>
+      initialCache ?? {
+        leetcodeUsername: '',
+        topics: [],
+        patterns: [],
+        subPatterns: [],
+        questions: [],
+        contests: [],
+      },
+  );
 
   const persistLocal = useCallback((updater: (prev: DsaStoreData) => DsaStoreData) => {
     setData((prev) => {
@@ -136,9 +173,9 @@ export function DsaProvider({ children }: { children: React.ReactNode }) {
     });
   }, []);
 
-  const loadSupabaseData = useCallback(async () => {
+  const loadSupabaseData = useCallback(async (background = false) => {
     if (!supabase) return;
-    setIsLoading(true);
+    if (!background) setIsLoading(true);
     try {
       const [settingsRes, topicsRes, patternsRes, subPatternsRes, questionsRes, contestsRes] =
         await Promise.all([
@@ -157,7 +194,7 @@ export function DsaProvider({ children }: { children: React.ReactNode }) {
       if (contestsRes.error) throw new Error(contestsRes.error.message);
 
       const fallbackUsername = localStorage.getItem('dsa_leetcode_username') ?? '';
-      setData({
+      const freshData: DsaStoreData = {
         leetcodeUsername: settingsRes.error
           ? fallbackUsername
           : (settingsRes.data?.leetcode_username ?? fallbackUsername),
@@ -166,7 +203,9 @@ export function DsaProvider({ children }: { children: React.ReactNode }) {
         subPatterns: (subPatternsRes.data ?? []) as SubPattern[],
         questions: (questionsRes.data ?? []) as Question[],
         contests: (contestsRes.data ?? []) as SundayContest[],
-      });
+      };
+      setData(freshData);
+      writeDsaCache(freshData);
     } catch (err) {
       const msg = err instanceof Error ? err.message : 'Failed to load Supabase data';
       toast.error(msg);
@@ -193,7 +232,7 @@ export function DsaProvider({ children }: { children: React.ReactNode }) {
       setSession(currentSession);
       setAuthChecked(true);
       if (currentSession) {
-        loadSupabaseData();
+        loadSupabaseData(Boolean(initialCache));
       } else {
         setIsLoading(false);
       }
@@ -204,8 +243,9 @@ export function DsaProvider({ children }: { children: React.ReactNode }) {
       setSession(newSession);
       setAuthChecked(true);
       if (newSession) {
-        loadSupabaseData();
+        loadSupabaseData(Boolean(readDsaCache()));
       } else {
+        localStorage.removeItem(SWR_DSA_CACHE_KEY);
         setData({
           leetcodeUsername: '',
           topics: [],
@@ -222,7 +262,7 @@ export function DsaProvider({ children }: { children: React.ReactNode }) {
       active = false;
       authListener.subscription.unsubscribe();
     };
-  }, [isLocalFallback, loadSupabaseData]);
+  }, [initialCache, isLocalFallback, loadSupabaseData]);
 
   const signOut = useCallback(async () => {
     if (!supabase) return;

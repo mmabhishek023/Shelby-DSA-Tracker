@@ -5,6 +5,16 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <link rel="icon" type="image/png" href="/shelby-logo.png" />
     <title>Shelby</title>
+    <script>
+      (function () {
+        try {
+          var h = window.location.hash;
+          var saved = localStorage.getItem('shelby_last_mode');
+          var isAcad = h === '#academics' || (h !== '#dsa' && saved === 'academics');
+          document.documentElement.style.backgroundColor = isAcad ? '#f8fafc' : '#09090b';
+        } catch (e) {}
+      })();
+    </script>
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
@@ -12,7 +22,7 @@
       rel="stylesheet"
     />
   </head>
-  <body class="bg-[#09090b] text-zinc-100 antialiased selection:bg-indigo-500/30 selection:text-indigo-200">
+  <body class="text-zinc-100 antialiased selection:bg-indigo-500/30 selection:text-indigo-200">
     <div id="root"></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
